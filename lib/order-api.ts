@@ -1,5 +1,7 @@
 import { prisma } from './prisma';
 import { CustomerInfo, Order, OrderItem } from './store';
+import { generateOrderNumber } from './order-number';
+import { getDeliveryFee } from './delivery';
 
 interface OrderItemInput {
   productId: string;
@@ -11,113 +13,195 @@ interface ServerOrderInput {
   customer: CustomerInfo;
 }
 
+const DELIVERY_METHODS = ['courier', 'pickup', 'express'] as const;
+const PAYMENT_METHODS = ['test_card', 'payme', 'click', 'stripe', 'cash'] as const;
+const MAX_QTY_PER_ITEM = 20;
+const MAX_LINES = 50;
+
+function str(v: unknown, max: number): string {
+  return typeof v === 'string' ? v.trim().slice(0, max) : '';
+}
+
+/** Серверная валидация: клиентской проверке формы доверять нельзя. */
+function validateInput(input: ServerOrderInput):
+  | { ok: true; items: OrderItemInput[]; customer: CustomerInfo }
+  | { ok: false; error: string } {
+  if (!input || !Array.isArray(input.items) || input.items.length === 0) {
+    return { ok: false, error: 'Order must contain at least 1 item' };
+  }
+  if (input.items.length > MAX_LINES) {
+    return { ok: false, error: 'Too many items in order' };
+  }
+
+  // Объединяем повторяющиеся позиции
+  const merged = new Map<string, number>();
+  for (const item of input.items) {
+    const qty = Number(item?.quantity);
+    if (typeof item?.productId !== 'string' || !Number.isInteger(qty) || qty < 1) {
+      return { ok: false, error: 'Invalid item' };
+    }
+    merged.set(item.productId, (merged.get(item.productId) || 0) + qty);
+  }
+  for (const qty of merged.values()) {
+    if (qty > MAX_QTY_PER_ITEM) return { ok: false, error: 'Quantity limit exceeded' };
+  }
+
+  const c = input.customer || ({} as CustomerInfo);
+  const deliveryMethod = c.deliveryMethod;
+  const paymentMethod = c.paymentMethod;
+  if (!DELIVERY_METHODS.includes(deliveryMethod) || !PAYMENT_METHODS.includes(paymentMethod)) {
+    return { ok: false, error: 'Invalid delivery or payment method' };
+  }
+
+  const customer: CustomerInfo = {
+    fullName: str(c.fullName, 120),
+    phone: str(c.phone, 32),
+    email: str(c.email, 160),
+    city: str(c.city, 80),
+    address: str(c.address, 300),
+    deliveryMethod,
+    paymentMethod,
+    notes: str(c.notes, 1000) || undefined,
+  };
+
+  if (customer.fullName.length < 2) return { ok: false, error: 'Name is required' };
+  if (customer.phone.replace(/\D/g, '').length < 9) return { ok: false, error: 'Valid phone is required' };
+  if (customer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) {
+    return { ok: false, error: 'Invalid email' };
+  }
+  if (deliveryMethod !== 'pickup' && customer.address.length < 5) {
+    return { ok: false, error: 'Delivery address is required' };
+  }
+
+  return {
+    ok: true,
+    items: [...merged.entries()].map(([productId, quantity]) => ({ productId, quantity })),
+    customer,
+  };
+}
+
 export async function createServerOrder(input: ServerOrderInput): Promise<{
   success: boolean;
   order?: Order;
   error?: string;
 }> {
-  const { items, customer } = input;
-
-  if (!items || items.length === 0) {
-    return { success: false, error: 'Order must contain at least 1 item' };
+  const validated = validateInput(input);
+  if (!validated.ok) {
+    return { success: false, error: validated.error };
   }
+  const { items, customer } = validated;
 
-  // Generate safe order identifier
-  const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-  const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const orderNumber = `VLT-${dateStr}-${randomSuffix}`;
+  const orderNumber = generateOrderNumber();
+  const deliveryFee = getDeliveryFee(customer.deliveryMethod);
 
+  // Заказ создаётся всегда в статусе "ожидает оплаты"; оплаченным его делает только
+  // подтверждённое платёжное событие (lib/payment.ts → processPaymentEvent).
   if (!prisma) {
-    // Graceful calculation using mock catalogs
     const { mockProducts } = await import('@/mocks/products');
     let subtotal = 0;
     const orderItems: OrderItem[] = [];
 
     for (const item of items) {
       const prod = mockProducts.find((p) => p.id === item.productId);
-      if (!prod) continue;
-      const verifiedPrice = prod.price; // Server verified price!
-      subtotal += verifiedPrice * item.quantity;
+      if (!prod) {
+        return { success: false, error: `Product ${item.productId} is no longer available` };
+      }
+      subtotal += prod.price * item.quantity;
       orderItems.push({
         id: prod.id,
         slug: prod.slug,
         title: prod.title,
-        price: verifiedPrice,
+        price: prod.price,
         quantity: item.quantity,
         image: prod.images[0] || '',
       });
     }
 
-    const deliveryFee =
-      customer.deliveryMethod === 'express' ? 50000 : customer.deliveryMethod === 'courier' ? 25000 : 0;
-    const total = subtotal + deliveryFee;
-
-    const mockCreatedOrder: Order = {
-      orderNumber,
-      createdAt: new Date().toISOString(),
-      items: orderItems,
-      customer,
-      subtotal,
-      discount: 0,
-      deliveryFee,
-      total,
-      status: customer.paymentMethod === 'test_card' ? 'paid' : 'pending',
+    return {
+      success: true,
+      order: {
+        orderNumber,
+        createdAt: new Date().toISOString(),
+        items: orderItems,
+        customer,
+        subtotal,
+        discount: 0,
+        deliveryFee,
+        total: subtotal + deliveryFee,
+        status: 'pending',
+      },
     };
-
-    return { success: true, order: mockCreatedOrder };
   }
 
+  const db = prisma;
+  const reserved: OrderItemInput[] = [];
+  const releaseReserved = async () => {
+    for (const r of reserved) {
+      await db.product
+        .update({ where: { id: r.productId }, data: { stockCount: { increment: r.quantity } } })
+        .catch((e) => console.error('Failed to release stock for', r.productId, e));
+    }
+  };
+
   try {
-    // 1. Fetch real products from Neon Postgres to enforce Server as Single Source of Truth
-    const productIds = items.map((i) => i.productId);
-    const dbProducts = await prisma.product.findMany({
-      where: { id: { in: productIds } },
+    const dbProducts = await db.product.findMany({
+      where: { id: { in: items.map((i) => i.productId) } },
       include: { images: { orderBy: { order: 'asc' } } },
     });
 
     let subtotal = 0;
-    const verifiedOrderItems: any[] = [];
+    const verifiedOrderItems: {
+      productId: string;
+      titleRu: string;
+      titleEn: string;
+      price: number;
+      quantity: number;
+      image: string;
+    }[] = [];
     const clientOrderItems: OrderItem[] = [];
 
     for (const item of items) {
       const dbProd = dbProducts.find((p) => p.id === item.productId);
-      if (!dbProd) {
+      if (!dbProd || !dbProd.inStock) {
         throw new Error(`Product ${item.productId} is no longer available`);
       }
-
-      // Check stock
-      if (dbProd.stockCount < item.quantity) {
-        throw new Error(`Insufficient stock for ${dbProd.titleRu}`);
-      }
-
-      const verifiedPrice = dbProd.price;
-      subtotal += verifiedPrice * item.quantity;
-
+      subtotal += dbProd.price * item.quantity;
       verifiedOrderItems.push({
         productId: dbProd.id,
         titleRu: dbProd.titleRu,
         titleEn: dbProd.titleEn,
-        price: verifiedPrice,
+        price: dbProd.price,
         quantity: item.quantity,
         image: dbProd.images[0]?.url || '',
       });
-
       clientOrderItems.push({
         id: dbProd.id,
         slug: dbProd.slug,
         title: { ru: dbProd.titleRu, en: dbProd.titleEn },
-        price: verifiedPrice,
+        price: dbProd.price,
         quantity: item.quantity,
         image: dbProd.images[0]?.url || '',
       });
     }
 
-    const deliveryFee =
-      customer.deliveryMethod === 'express' ? 50000 : customer.deliveryMethod === 'courier' ? 25000 : 0;
+    // Атомарное резервирование остатков: списываем, только если хватает товара.
+    // Это исключает продажу в минус при одновременных заказах (HTTP-адаптер Neon
+    // не поддерживает интерактивные транзакции, поэтому при сбое делаем компенсацию).
+    for (const item of items) {
+      const res = await db.product.updateMany({
+        where: { id: item.productId, stockCount: { gte: item.quantity } },
+        data: { stockCount: { decrement: item.quantity } },
+      });
+      if (res.count === 0) {
+        const p = dbProducts.find((x) => x.id === item.productId);
+        throw new Error(`Insufficient stock for ${p?.titleRu ?? item.productId}`);
+      }
+      reserved.push(item);
+    }
+
     const total = subtotal + deliveryFee;
 
-    // 2. Persist order snapshot in Neon database
-    const created = await prisma.order.create({
+    const created = await db.order.create({
       data: {
         orderNumber,
         customerName: customer.fullName,
@@ -131,21 +215,17 @@ export async function createServerOrder(input: ServerOrderInput): Promise<{
         discount: 0,
         deliveryFee,
         total,
-        status: customer.paymentMethod === 'test_card' ? 'PAID' : 'PENDING',
+        status: 'PENDING',
         notes: customer.notes || undefined,
-        items: {
-          create: verifiedOrderItems,
-        },
+        items: { create: verifiedOrderItems },
       },
     });
 
-    // 3. Update stock quantities
-    for (const item of items) {
-      await prisma.product.update({
-        where: { id: item.productId },
-        data: { stockCount: { decrement: item.quantity } },
-      });
-    }
+    // Помечаем закончившиеся товары
+    await db.product.updateMany({
+      where: { id: { in: items.map((i) => i.productId) }, stockCount: { lte: 0 } },
+      data: { inStock: false },
+    });
 
     const orderResult: Order = {
       orderNumber: created.orderNumber,
@@ -156,12 +236,20 @@ export async function createServerOrder(input: ServerOrderInput): Promise<{
       discount: 0,
       deliveryFee,
       total,
-      status: created.status === 'PAID' ? 'paid' : 'pending',
+      status: 'pending',
     };
+
+    import('./telegram-bot').then(({ sendTelegramOrderNotification }) => {
+      sendTelegramOrderNotification({ order: orderResult, paymentStatus: orderResult.status as any }).catch(() => {});
+    });
 
     return { success: true, order: orderResult };
   } catch (error: any) {
+    await releaseReserved();
     console.error('Order creation error:', error);
-    return { success: false, error: error.message || 'Failed to place order' };
+    const message = typeof error?.message === 'string' && /stock|available/i.test(error.message)
+      ? error.message
+      : 'Failed to place order';
+    return { success: false, error: message };
   }
 }

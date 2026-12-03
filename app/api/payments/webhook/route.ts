@@ -1,46 +1,52 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getPaymentProvider, processPaymentEvent, PaymentGatewayType } from '@/lib/payment';
+import {
+  getPaymentProvider,
+  processPaymentEvent,
+  PaymentGatewayType,
+  SUPPORTED_PROVIDERS,
+} from '@/lib/payment';
 
+/**
+ * Webhook платёжных провайдеров: /api/payments/webhook?provider=payme|click|stripe
+ * Статус оплаты меняется ТОЛЬКО после проверки подписи провайдера.
+ */
 export async function POST(request: NextRequest) {
+  const providerName = request.nextUrl.searchParams.get('provider') as PaymentGatewayType | null;
+
+  if (!providerName || providerName === 'test' || !SUPPORTED_PROVIDERS.includes(providerName)) {
+    return NextResponse.json({ success: false, error: 'Unknown payment provider' }, { status: 400 });
+  }
+
   try {
-    const { searchParams } = new URL(request.url);
-    const providerName = (searchParams.get('provider') || 'test') as PaymentGatewayType;
-    const signature = request.headers.get('authorization') || request.headers.get('stripe-signature') || undefined;
-
-    let payload: any;
-    try {
-      payload = await request.json();
-    } catch {
-      payload = {};
-    }
-
+    // Сырое тело нужно для проверки подписи (Stripe, Click).
+    const rawBody = await request.text();
     const provider = getPaymentProvider(providerName);
-    const verification = await provider.verifyWebhook(payload, signature);
+    const verification = await provider.verifyWebhook({ rawBody, headers: request.headers });
 
     if (!verification.isValid) {
-      return NextResponse.json({ success: false, error: verification.error || 'Invalid signature' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'Invalid signature' }, { status: 401 });
     }
 
     if (!verification.orderNumber) {
-      return NextResponse.json({ success: false, error: 'Order number missing in webhook payload' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'Order number missing' }, { status: 400 });
     }
 
     const result = await processPaymentEvent({
       orderNumber: verification.orderNumber,
       transactionId: verification.transactionId,
       provider: providerName,
-      status: verification.status || 'SUCCESS',
+      amount: verification.amount,
+      status: verification.status || 'PENDING',
     });
 
     if (!result.success) {
       return NextResponse.json({ success: false, error: result.error }, { status: 422 });
     }
 
-    // Payme and standard protocols return specific ack format
     if (providerName === 'payme') {
       return NextResponse.json({
         result: {
-          state: 2,
+          state: verification.status === 'SUCCESS' ? 2 : 1,
           perform_time: Date.now(),
           transaction: verification.transactionId,
         },
@@ -48,8 +54,8 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ success: true, processed: true });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Webhook error:', error);
-    return NextResponse.json({ success: false, error: error.message || 'Internal webhook error' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Internal webhook error' }, { status: 500 });
   }
 }

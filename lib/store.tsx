@@ -2,6 +2,8 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Product, CartItem } from '@/types';
+import { generateOrderNumber } from './order-number';
+import { getDeliveryFee } from './delivery';
 
 export interface OrderItem {
   id: string;
@@ -55,7 +57,8 @@ interface StoreContextType {
   removeFromCart: (productId: string) => void;
   updateCartQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
-  createOrder: (customer: CustomerInfo) => Order;
+  /** Сохраняет заказ локально. Если передан serverOrder — сохраняются цены и номер, рассчитанные сервером. */
+  createOrder: (customer: CustomerInfo, serverOrder?: Order) => Order;
   getOrder: (orderNumber: string) => Order | null;
   updateOrderStatus: (orderNumber: string, status: 'pending' | 'processing' | 'paid' | 'delivered') => void;
   orders: Order[];
@@ -191,36 +194,34 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch {}
   };
 
-  const createOrder = (customer: CustomerInfo): Order => {
-    // Generate secure human-readable order number: VLT-YYYYMMDD-XXXX
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const orderNumber = `VLT-${dateStr}-${randomSuffix}`;
-
-    const orderItems: OrderItem[] = cart.map((item) => ({
-      id: item.product.id,
-      slug: item.product.slug,
-      title: item.product.title,
-      price: item.product.price,
-      quantity: item.quantity,
-      image: item.product.images[0] || '',
-    }));
-
-    const deliveryFee = customer.deliveryMethod === 'express' ? 50000 : customer.deliveryMethod === 'courier' ? 25000 : 0;
-    const subtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-    const total = subtotal + deliveryFee;
-
-    const newOrder: Order = {
-      orderNumber,
-      createdAt: new Date().toISOString(),
-      items: orderItems,
-      customer,
-      subtotal,
-      discount: 0,
-      deliveryFee,
-      total,
-      status: customer.paymentMethod === 'test_card' ? 'paid' : 'pending',
-    };
+  const createOrder = (customer: CustomerInfo, serverOrder?: Order): Order => {
+    let newOrder: Order;
+    if (serverOrder) {
+      newOrder = serverOrder;
+    } else {
+      const orderItems: OrderItem[] = cart.map((item) => ({
+        id: item.product.id,
+        slug: item.product.slug,
+        title: item.product.title,
+        price: item.product.price,
+        quantity: item.quantity,
+        image: item.product.images[0] || '',
+      }));
+      const deliveryFee = getDeliveryFee(customer.deliveryMethod);
+      const subtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+      newOrder = {
+        orderNumber: generateOrderNumber(),
+        createdAt: new Date().toISOString(),
+        items: orderItems,
+        customer,
+        subtotal,
+        discount: 0,
+        deliveryFee,
+        total: subtotal + deliveryFee,
+        // Оплаченным заказ становится только после подтверждения оплаты сервером.
+        status: 'pending',
+      };
+    }
 
     setOrders((prev) => {
       const nextOrders = [newOrder, ...prev];

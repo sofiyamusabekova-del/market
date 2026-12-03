@@ -84,6 +84,7 @@ export const Footer: React.FC<FooterProps> = ({ locale }) => {
             <li><Link href={`/${locale}/warranty`}>{t.warranty}</Link></li>
             <li><Link href={`/${locale}/contacts`}>{t.contacts}</Link></li>
             <li><Link href={`/${locale}/privacy`}>{t.privacy}</Link></li>
+            <li><Link href={`/${locale}/terms`}>{locale === 'ru' ? 'Условия продажи' : 'Terms of Sale'}</Link></li>
           </ul>
         </div>
       </div>

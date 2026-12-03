@@ -263,7 +263,7 @@ export async function updateOrderStatus(orderIdOrNumber: string, status: AdminOr
   return { success: false, error: 'Order not found' };
 }
 
-export async function saveProduct(productData: Partial<Product>) {
+export async function saveProduct(productData: Partial<Product>, author = 'Admin') {
   if (prisma) {
     try {
       const category = await prisma.category.findFirst({
@@ -311,13 +311,13 @@ export async function saveProduct(productData: Partial<Product>) {
     entity: `Product: ${productData.title?.ru || productData.slug}`,
     details: `Price: ${productData.price} UZS, Stock: ${productData.stockCount}`,
     timestamp: new Date().toISOString(),
-    author: 'Admin',
+    author,
   });
 
   return { success: true };
 }
 
-export async function deleteProduct(slug: string) {
+export async function deleteProduct(slug: string, author = 'Admin') {
   if (prisma) {
     try {
       await prisma.product.delete({ where: { slug } });
@@ -331,7 +331,7 @@ export async function deleteProduct(slug: string) {
     entity: `Product: ${slug}`,
     details: 'Removed from store catalog',
     timestamp: new Date().toISOString(),
-    author: 'Admin',
+    author,
   });
 
   return { success: true };

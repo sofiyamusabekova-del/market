@@ -30,27 +30,43 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({ orderNumber, l
   const { getOrder, updateOrderStatus, mounted } = useStore();
   const searchParams = useSearchParams();
   const paymentStatus = searchParams?.get('payment_status');
-  const sessionId = searchParams?.get('session_id');
 
   const order = getOrder(orderNumber);
+  const localStatus = order?.status;
 
+  // Статус оплаты берём только с сервера: параметр ?payment_status=success в URL
+  // может подставить кто угодно, поэтому он лишь запускает повторную проверку.
   React.useEffect(() => {
-    if (paymentStatus === 'success' && order && order.status !== 'paid') {
-      updateOrderStatus(orderNumber, 'paid');
+    if (!mounted || !localStatus || localStatus === 'paid') return;
+    let cancelled = false;
+    let attempts = 0;
+    const maxAttempts = paymentStatus === 'success' ? 10 : 1;
 
-      // Sync with server if database order exists
-      fetch('/api/payments/webhook', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          provider: 'stripe',
-          orderNumber,
-          transactionId: sessionId || `stripe_${orderNumber}`,
-          status: 'SUCCESS',
-        }),
-      }).catch(() => {});
-    }
-  }, [paymentStatus, sessionId, orderNumber, order, updateOrderStatus]);
+    const check = async () => {
+      attempts += 1;
+      try {
+        const res = await fetch(`/api/orders/${encodeURIComponent(orderNumber)}`, { cache: 'no-store' });
+        const data = await res.json();
+        const serverStatus: string | undefined = data?.order?.status;
+        if (cancelled) return;
+        if (serverStatus === 'PAID' || serverStatus === 'SHIPPED' || serverStatus === 'DELIVERED') {
+          updateOrderStatus(orderNumber, serverStatus === 'DELIVERED' ? 'delivered' : 'paid');
+          return;
+        }
+        if (serverStatus === 'PROCESSING') updateOrderStatus(orderNumber, 'processing');
+      } catch {
+        // сеть недоступна — оставляем локальный статус
+      }
+      if (!cancelled && attempts < maxAttempts) setTimeout(check, 3000);
+    };
+    check();
+    return () => {
+      cancelled = true;
+    };
+    // updateOrderStatus пересоздаётся при каждом рендере провайдера — не добавляем в зависимости,
+    // иначе эффект будет перезапускаться бесконечно.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, localStatus, paymentStatus, orderNumber]);
 
   if (!mounted) {
     return (
@@ -211,6 +227,12 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({ orderNumber, l
             <span className={styles.detailVal}>
               {order.customer.paymentMethod === 'test_card'
                 ? (locale === 'ru' ? 'Банковская карта (Тест ✓)' : 'Card Payment (Demo ✓)')
+                : order.customer.paymentMethod === 'stripe'
+                ? (locale === 'ru' ? 'Stripe (Международная карта)' : 'Stripe / Cards')
+                : order.customer.paymentMethod === 'payme'
+                ? 'Payme'
+                : order.customer.paymentMethod === 'click'
+                ? 'Click Up'
                 : (locale === 'ru' ? 'Оплата при получении' : 'Pay on Delivery')}
             </span>
           </div>

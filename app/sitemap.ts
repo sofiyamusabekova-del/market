@@ -15,7 +15,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
       { url: `${baseUrl}/${locale}/delivery`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
       { url: `${baseUrl}/${locale}/warranty`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
       { url: `${baseUrl}/${locale}/contacts`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
-      { url: `${baseUrl}/${locale}/privacy`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 }
+      { url: `${baseUrl}/${locale}/privacy`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 },
+      { url: `${baseUrl}/${locale}/terms`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 }
     );
 
     mockProducts.forEach((product) => {

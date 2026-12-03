@@ -1,4 +1,11 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /ru/admin
+Disallow: /en/admin
+Disallow: /ru/order/
+Disallow: /en/order/
+Disallow: /ru/checkout
+Disallow: /en/checkout
 
 Sitemap: https://voltstore.uz/sitemap.xml

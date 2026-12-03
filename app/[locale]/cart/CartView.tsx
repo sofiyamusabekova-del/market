@@ -8,13 +8,55 @@ import { ShoppingBag, ArrowLeft, ArrowRight, Trash2, Plus, Minus, ShieldCheck } 
 import { Button } from '@/components/ui/Button';
 import { Price } from '@/components/ui/Price';
 import { useStore } from '@/lib/store';
+import { useTelegram } from '@/lib/telegram-context';
+import { useRouter } from 'next/navigation';
 
 interface CartViewProps {
   locale: Locale;
 }
 
 export const CartView: React.FC<CartViewProps> = ({ locale }) => {
+  const router = useRouter();
   const { cart, removeFromCart, updateCartQuantity, clearCart, totalAmount, subtotal, discountTotal } = useStore();
+  const { isTelegram, mainButton, backButton, hapticFeedback } = useTelegram();
+
+  React.useEffect(() => {
+    if (!isTelegram) return;
+
+    // Setup native back button
+    backButton.show();
+    const unsubBack = backButton.onClick(() => {
+      hapticFeedback.impactOccurred('light');
+      router.push(`/${locale}/catalog`);
+    });
+
+    if (cart.length > 0) {
+      mainButton.setText(
+        locale === 'ru'
+          ? `ОФОРМИТЬ ЗАКАЗ (${totalAmount.toLocaleString('ru-RU')} UZS)`
+          : `CHECKOUT (${totalAmount.toLocaleString('en-US')} UZS)`
+      );
+      mainButton.show();
+      mainButton.enable();
+      const unsubMain = mainButton.onClick(() => {
+        hapticFeedback.impactOccurred('medium');
+        router.push(`/${locale}/checkout`);
+      });
+
+      return () => {
+        unsubBack();
+        unsubMain();
+        mainButton.hide();
+        backButton.hide();
+      };
+    } else {
+      mainButton.hide();
+      return () => {
+        unsubBack();
+        backButton.hide();
+      };
+    }
+  }, [isTelegram, cart, totalAmount, locale, mainButton, backButton, hapticFeedback, router]);
 
   if (cart.length === 0) {
     return (

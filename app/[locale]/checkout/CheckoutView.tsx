@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { Locale } from '@/lib/i18n';
 import styles from './checkout.module.css';
 import { useStore, CustomerInfo } from '@/lib/store';
+import { DELIVERY_FEES, getDeliveryFee } from '@/lib/delivery';
+import { useTelegram } from '@/lib/telegram-context';
 import { Price } from '@/components/ui/Price';
 import { Button } from '@/components/ui/Button';
 import { useRouter } from 'next/navigation';
@@ -27,9 +29,10 @@ interface CheckoutViewProps {
 
 export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
   const router = useRouter();
-  const { cart, totalAmount, subtotal, discountTotal, createOrder } = useStore();
+  const { cart, totalAmount, subtotal, discountTotal, createOrder, updateOrderStatus } = useStore();
+  const { isTelegram, user: tgUser, backButton, hapticFeedback } = useTelegram();
 
-  const [fullName, setFullName] = useState('');
+  const [fullName, setFullName] = useState(tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') : '');
   const [phone, setPhone] = useState('+998 ');
   const [email, setEmail] = useState('');
   const [city, setCity] = useState('Ташкент');
@@ -41,9 +44,31 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const [showTestModal, setShowTestModal] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [acceptTerms, setAcceptTerms] = useState(false);
+
+  React.useEffect(() => {
+    if (tgUser) {
+      const name = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ');
+      if (name) setFullName((prev) => prev || name);
+    }
+  }, [tgUser]);
+
+  React.useEffect(() => {
+    if (!isTelegram) return;
+    backButton.show();
+    const unsub = backButton.onClick(() => {
+      hapticFeedback.impactOccurred('light');
+      router.push(`/${locale}/cart`);
+    });
+    return () => {
+      unsub();
+      backButton.hide();
+    };
+  }, [isTelegram, backButton, hapticFeedback, router, locale]);
 
   // Delivery costs
-  const deliveryFee = deliveryMethod === 'express' ? 50000 : deliveryMethod === 'courier' ? 25000 : 0;
+  const deliveryFee = getDeliveryFee(deliveryMethod);
   const finalOrderTotal = totalAmount + deliveryFee;
 
   if (cart.length === 0) {
@@ -78,12 +103,19 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
     if (deliveryMethod !== 'pickup' && (!address.trim() || address.trim().length < 5)) {
       errs.address = locale === 'ru' ? 'Укажите полный адрес доставки' : 'Please specify a full delivery address';
     }
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      errs.email = locale === 'ru' ? 'Некорректный email' : 'Invalid email address';
+    }
+    if (!acceptTerms) {
+      errs.terms = locale === 'ru' ? 'Необходимо согласие с условиями' : 'You must accept the terms';
+    }
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
 
   const handleStartCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError('');
     if (!validate()) return;
 
     if (paymentMethod === 'test_card') {
@@ -106,6 +138,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
       notes,
     };
 
+    let data: any = null;
     try {
       const response = await fetch('/api/orders', {
         method: 'POST',
@@ -115,46 +148,58 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
           customer,
         }),
       });
-
-      const data = await response.json();
-      if (data.success && data.order) {
-        // Also save to client store so it appears in recent orders
-        const order = createOrder(customer);
-        setIsProcessing(false);
-        setShowTestModal(false);
-
-        // Check if redirect is required for online gateway (Payme, Click, Stripe)
-        if (['payme', 'click', 'stripe'].includes(paymentMethod)) {
-          const initRes = await fetch('/api/payments/init', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              orderNumber: data.order.orderNumber,
-              amount: finalOrderTotal,
-              currency: 'UZS',
-              provider: paymentMethod,
-              customer: { fullName, phone, email },
-              returnUrl: `${window.location.origin}/${locale}/order/${data.order.orderNumber}`,
-            }),
-          });
-          const initData = await initRes.json();
-          if (initData.redirectUrl) {
-            window.location.href = initData.redirectUrl;
-            return;
-          }
-        }
-
-        router.push(`/${locale}/order/${data.order.orderNumber || order.orderNumber}`);
-        return;
-      }
+      data = await response.json();
     } catch {
-      // Fallback to local store order generation
+      data = null;
     }
 
-    const order = createOrder(customer);
-    setIsProcessing(false);
-    setShowTestModal(false);
-    router.push(`/${locale}/order/${order.orderNumber}`);
+    // Заказ создаёт только сервер (он же считает цены и остатки) — без него заказ не оформляем.
+    if (!data?.success || !data.order) {
+      setIsProcessing(false);
+      setShowTestModal(false);
+      setSubmitError(
+        data?.error ||
+          (locale === 'ru'
+            ? 'Не удалось оформить заказ. Проверьте соединение и попробуйте ещё раз.'
+            : 'Could not place the order. Check your connection and try again.')
+      );
+      return;
+    }
+
+    const serverOrder = data.order;
+    const orderNumber: string = serverOrder.orderNumber;
+    createOrder(customer, serverOrder);
+
+    // Оплата наличными — без онлайн-шлюза
+    if (paymentMethod === 'cash') {
+      router.push(`/${locale}/order/${orderNumber}`);
+      return;
+    }
+
+    // Онлайн-оплата: сервер сам берёт сумму из заказа и подтверждает оплату.
+    try {
+      const initRes = await fetch('/api/payments/init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderNumber,
+          provider: paymentMethod === 'test_card' ? 'test' : paymentMethod,
+          locale,
+        }),
+      });
+      const initData = await initRes.json();
+      if (initData.success && initData.simulated) {
+        updateOrderStatus(orderNumber, 'paid');
+      }
+      if (initData.success && initData.redirectUrl && !initData.simulated) {
+        window.location.assign(initData.redirectUrl);
+        return;
+      }
+    } catch (paymentErr) {
+      console.error('Online payment init error:', paymentErr);
+    }
+
+    router.push(`/${locale}/order/${orderNumber}`);
   };
 
   return (
@@ -220,6 +265,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
                   onChange={(e) => setEmail(e.target.value)}
                   className={styles.input}
                 />
+                {errors.email && <span className={styles.errorText}>{errors.email}</span>}
               </div>
             </div>
           </div>
@@ -250,7 +296,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
                   </div>
                 </div>
                 <div className={styles.optionPrice}>
-                  <Price amount={25000} locale={locale} size="sm" />
+                  <Price amount={DELIVERY_FEES.courier} locale={locale} size="sm" />
                 </div>
               </div>
 
@@ -272,7 +318,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
                   </div>
                 </div>
                 <div className={styles.optionPrice}>
-                  <Price amount={50000} locale={locale} size="sm" />
+                  <Price amount={DELIVERY_FEES.express} locale={locale} size="sm" />
                 </div>
               </div>
 
@@ -502,6 +548,31 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
                 : 'Demo mode: test transactions only.'}
             </span>
           </div>
+
+          <label style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0.75rem 0', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={acceptTerms}
+              onChange={(e) => setAcceptTerms(e.target.checked)}
+              style={{ marginTop: '3px' }}
+            />
+            <span>
+              {locale === 'ru' ? 'Я принимаю ' : 'I accept the '}
+              <Link href={`/${locale}/terms`} target="_blank" style={{ color: 'var(--accent-cyan)' }}>
+                {locale === 'ru' ? 'условия продажи' : 'terms of sale'}
+              </Link>
+              {locale === 'ru' ? ' и ' : ' and '}
+              <Link href={`/${locale}/privacy`} target="_blank" style={{ color: 'var(--accent-cyan)' }}>
+                {locale === 'ru' ? 'политику конфиденциальности' : 'privacy policy'}
+              </Link>
+            </span>
+          </label>
+          {errors.terms && <span className={styles.errorText} style={{ display: 'block', marginBottom: '0.5rem' }}>{errors.terms}</span>}
+          {submitError && (
+            <div role="alert" className={styles.errorText} style={{ display: 'block', marginBottom: '0.75rem' }}>
+              {submitError}
+            </div>
+          )}
 
           <Button type="submit" variant="primary" size="lg" fullWidth disabled={isProcessing}>
             <Lock size={18} />

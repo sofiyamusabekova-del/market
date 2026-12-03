@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { ORDER_NUMBER_REGEX } from '@/lib/order-number';
 
 export async function GET(
   request: NextRequest,
@@ -8,14 +9,14 @@ export async function GET(
   try {
     const { orderNumber } = await params;
 
-    // Protection against guessing/enumeration: regex format check VLT-YYYYMMDD-XXXX
-    const orderNumberRegex = /^VLT-\d{8}-\d{4}$/;
-    if (!orderNumberRegex.test(orderNumber)) {
+    // Номер заказа содержит 10 криптослучайных символов (~8·10^14 вариантов),
+    // поэтому служит секретной ссылкой на заказ и не подбирается перебором.
+    if (!ORDER_NUMBER_REGEX.test(orderNumber)) {
       return NextResponse.json({ success: false, error: 'Invalid order number format' }, { status: 400 });
     }
 
     if (!prisma) {
-      return NextResponse.json({ success: true, message: 'Client state handles fallback order numbers' });
+      return NextResponse.json({ success: false, error: 'Database is not configured' }, { status: 503 });
     }
 
     const order = await prisma.order.findUnique({
@@ -40,13 +41,17 @@ export async function GET(
         total: order.total,
         subtotal: order.subtotal,
         deliveryFee: order.deliveryFee,
-        items: order.items,
+        items: order.items.map((i) => ({
+          titleRu: i.titleRu,
+          titleEn: i.titleEn,
+          price: i.price,
+          quantity: i.quantity,
+          image: i.image,
+        })),
       },
-    });
-  } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || 'Error finding order' },
-      { status: 500 }
-    );
+    }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    console.error('Order lookup error:', error);
+    return NextResponse.json({ success: false, error: 'Error finding order' }, { status: 500 });
   }
 }

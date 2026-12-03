@@ -3,26 +3,44 @@ import GoogleProvider from 'next-auth/providers/google';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import { prisma } from './prisma';
 
-export const authOptions: NextAuthOptions = {
-  providers: [
+/**
+ * Демо-вход без пароля разрешён только при явном флаге и никогда в production.
+ * Демо-пользователь всегда получает роль CUSTOMER (см. lib/admin-auth.ts).
+ */
+export const DEMO_LOGIN_ENABLED =
+  process.env.ENABLE_DEMO_LOGIN === 'true' && process.env.NODE_ENV !== 'production';
+
+const providers: NextAuthOptions['providers'] = [];
+
+if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+  providers.push(
     GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID || 'dummy_client_id',
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'dummy_client_secret',
-    }),
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    })
+  );
+}
+
+if (DEMO_LOGIN_ENABLED) {
+  providers.push(
     CredentialsProvider({
       id: 'demo-google',
-      name: 'Google Demo Login',
+      name: 'Demo Login',
       credentials: {},
       async authorize() {
         return {
-          id: 'user-google-demo',
-          name: 'Google Demo User',
-          email: 'customer@gmail.com',
-          image: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=120&q=80',
+          id: 'user-demo',
+          name: 'Demo User',
+          email: 'demo-customer@voltstore.test',
+          image: null,
         };
       },
-    }),
-  ],
+    })
+  );
+}
+
+export const authOptions: NextAuthOptions = {
+  providers,
   session: {
     strategy: 'jwt',
   },
@@ -94,8 +112,9 @@ export const authOptions: NextAuthOptions = {
       return true;
     },
 
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
       if (user) {
+        token.provider = account?.provider;
         token.id = user.id;
         token.email = user.email;
         token.name = user.name;
@@ -123,9 +142,11 @@ export const authOptions: NextAuthOptions = {
       if (session.user) {
         (session.user as any).id = token.id || token.sub;
         (session.user as any).role = token.role || 'CUSTOMER';
+        (session.user as any).provider = token.provider;
       }
       return session;
     },
   },
-  secret: process.env.NEXTAUTH_SECRET || 'voltstore-secret-jwt-key-2026',
+  // В development NextAuth сам сгенерирует временный секрет; в production обязателен NEXTAUTH_SECRET.
+  secret: process.env.NEXTAUTH_SECRET,
 };

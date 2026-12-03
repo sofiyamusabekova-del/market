@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "VOLT Store",
+    "slug": "voltstore",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "scheme": "voltstore",
+    "splash": {
+      "backgroundColor": "#0b0d13"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.voltstore.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0b0d13"
+      },
+      "package": "com.voltstore.app"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-asset",
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

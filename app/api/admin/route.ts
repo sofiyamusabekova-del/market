@@ -1,50 +1,68 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminData, updateOrderStatus, saveProduct, deleteProduct } from '@/lib/admin-api';
+import { requireAdmin } from '@/lib/admin-auth';
 
-function checkAdminAuth(req: NextRequest): boolean {
-  const authHeader = req.headers.get('authorization');
-  const adminCookie = req.cookies.get('volt_admin_token')?.value;
+const ORDER_STATUSES = ['PENDING', 'PROCESSING', 'PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED'] as const;
+type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-  // Simple token verification (passphrase: "voltadmin2026")
-  return (
-    authHeader === 'Bearer voltadmin2026' ||
-    adminCookie === 'voltadmin2026' ||
-    req.headers.get('x-admin-key') === 'voltadmin2026'
-  );
+function unauthorized() {
+  return NextResponse.json({ success: false, error: 'Unauthorized: Admin role required' }, { status: 401 });
 }
 
 export async function GET(req: NextRequest) {
-  if (!checkAdminAuth(req)) {
-    return NextResponse.json({ success: false, error: 'Unauthorized: Admin role required' }, { status: 401 });
-  }
+  const admin = await requireAdmin(req);
+  if (!admin) return unauthorized();
 
   const data = await getAdminData();
   return NextResponse.json({ success: true, ...data });
 }
 
 export async function POST(req: NextRequest) {
-  if (!checkAdminAuth(req)) {
-    return NextResponse.json({ success: false, error: 'Unauthorized: Admin role required' }, { status: 401 });
-  }
+  const admin = await requireAdmin(req);
+  if (!admin) return unauthorized();
 
-  const body = await req.json();
-  const { action } = body;
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 });
+  }
+  const { action } = body ?? {};
 
   if (action === 'UPDATE_ORDER_STATUS') {
     const { orderId, status } = body;
-    const res = await updateOrderStatus(orderId, status);
-    return NextResponse.json(res);
+    if (typeof orderId !== 'string' || !ORDER_STATUSES.includes(status)) {
+      return NextResponse.json({ success: false, error: 'Invalid orderId or status' }, { status: 400 });
+    }
+    const res = await updateOrderStatus(orderId, status as OrderStatus, admin.email);
+    return NextResponse.json(res, { status: res.success ? 200 : 404 });
   }
 
   if (action === 'SAVE_PRODUCT') {
     const { product } = body;
-    const res = await saveProduct(product);
+    const price = Number(product?.price);
+    const stock = Number(product?.stockCount ?? 0);
+    if (
+      !product ||
+      typeof product.slug !== 'string' ||
+      !/^[a-z0-9-]{2,120}$/.test(product.slug) ||
+      !Number.isFinite(price) ||
+      price <= 0 ||
+      !Number.isInteger(stock) ||
+      stock < 0
+    ) {
+      return NextResponse.json({ success: false, error: 'Invalid product data' }, { status: 400 });
+    }
+    const res = await saveProduct(product, admin.email);
     return NextResponse.json(res);
   }
 
   if (action === 'DELETE_PRODUCT') {
     const { slug } = body;
-    const res = await deleteProduct(slug);
+    if (typeof slug !== 'string' || !slug) {
+      return NextResponse.json({ success: false, error: 'Invalid slug' }, { status: 400 });
+    }
+    const res = await deleteProduct(slug, admin.email);
     return NextResponse.json(res);
   }
 

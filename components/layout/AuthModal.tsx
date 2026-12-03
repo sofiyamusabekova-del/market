@@ -22,18 +22,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({ locale }) => {
     setMounted(true);
   }, []);
 
+  // Демо-вход показывается только при NEXT_PUBLIC_ENABLE_DEMO_LOGIN=true;
+  // сервер дополнительно разрешает его лишь вне production (lib/auth.ts).
+  const demoLoginEnabled = process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === 'true';
+
   const handleGoogleLogin = async () => {
     setLoading(true);
+    // OAuth требует редиректа на Google, поэтому redirect: false здесь не используется.
+    await signIn('google');
+  };
+
+  const handleDemoLogin = async () => {
+    setLoading(true);
     try {
-      // First attempt real Google OAuth flow
-      const res = await signIn('google', { redirect: false });
-      if (res?.error) {
-        // If Google credentials are not yet authorized in Google Cloud Console,
-        // seamlessly authenticate with demo Google account and persist to Neon DB
-        await signIn('demo-google', { redirect: false });
-      }
-      setIsOpen(false);
-    } catch {
       await signIn('demo-google', { redirect: false });
       setIsOpen(false);
     } finally {
@@ -129,6 +130,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ locale }) => {
             </svg>
             <span>{loading ? (locale === 'ru' ? 'Подключение...' : 'Connecting...') : (locale === 'ru' ? 'Продолжить с Google' : 'Continue with Google')}</span>
           </button>
+
+          {demoLoginEnabled && (
+            <Button variant="ghost" size="md" fullWidth onClick={handleDemoLogin} disabled={loading} type="button">
+              <span>{locale === 'ru' ? 'Демо-вход (только для разработки)' : 'Demo login (development only)'}</span>
+            </Button>
+          )}
 
           <div className={styles.noticeText}>
             {locale === 'ru'

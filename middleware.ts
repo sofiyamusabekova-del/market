@@ -12,7 +12,13 @@ export function middleware(request: NextRequest) {
     (locale) => pathname.startsWith(`/${locale}/`) || pathname === `/${locale}`
   );
 
-  if (pathnameHasLocale) return NextResponse.next();
+  if (pathnameHasLocale) {
+    // Передаём язык в корневой layout, чтобы выставить <html lang="..."> на сервере.
+    const locale = pathname.split('/')[1];
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set('x-locale', locale);
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
 
   // Exclude static files, API routes and favicon
   if (

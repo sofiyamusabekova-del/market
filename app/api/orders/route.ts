@@ -11,10 +11,8 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ success: true, order: result.order });
-  } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || 'Server error creating order' },
-      { status: 500 }
-    );
+  } catch (error) {
+    console.error('Create order error:', error);
+    return NextResponse.json({ success: false, error: 'Server error creating order' }, { status: 500 });
   }
 }

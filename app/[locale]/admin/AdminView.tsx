@@ -26,10 +26,6 @@ interface AdminViewProps {
 }
 
 export const AdminView: React.FC<AdminViewProps> = ({ locale, initialData }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [authKey, setAuthKey] = useState('');
-  const [authError, setAuthError] = useState(false);
-
   const [activeTab, setActiveTab] = useState<'orders' | 'products' | 'categories' | 'audit'>('orders');
   const [data, setData] = useState(initialData);
   const [orderFilter, setOrderFilter] = useState('ALL');
@@ -44,26 +40,12 @@ export const AdminView: React.FC<AdminViewProps> = ({ locale, initialData }) => 
   const [newCategory, setNewCategory] = useState('smartphones');
   const [newImage, setNewImage] = useState('https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=800&q=80');
 
-  // Login handler
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (authKey === 'voltadmin2026' || authKey === 'admin') {
-      setIsAuthenticated(true);
-      setAuthError(false);
-    } else {
-      setAuthError(true);
-    }
-  };
-
   // Change order status
   const handleStatusChange = async (orderId: string, newStatus: string) => {
     try {
       const res = await fetch('/api/admin', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer voltadmin2026',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'UPDATE_ORDER_STATUS',
           orderId,
@@ -85,14 +67,12 @@ export const AdminView: React.FC<AdminViewProps> = ({ locale, initialData }) => 
   const handleDeleteProduct = async (slug: string) => {
     if (!confirm(locale === 'ru' ? 'Удалить этот товар?' : 'Delete this product?')) return;
     try {
-      await fetch('/api/admin', {
+      const res = await fetch('/api/admin', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer voltadmin2026',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'DELETE_PRODUCT', slug }),
       });
+      if (!res.ok) return;
       setData((prev: any) => ({
         ...prev,
         products: prev.products.filter((p: any) => p.slug !== slug),
@@ -118,14 +98,15 @@ export const AdminView: React.FC<AdminViewProps> = ({ locale, initialData }) => 
     };
 
     try {
-      await fetch('/api/admin', {
+      const res = await fetch('/api/admin', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer voltadmin2026',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'SAVE_PRODUCT', product: productPayload }),
       });
+      if (!res.ok) {
+        alert(locale === 'ru' ? 'Не удалось сохранить товар: проверьте данные' : 'Failed to save product: check the data');
+        return;
+      }
 
       setData((prev: any) => ({
         ...prev,
@@ -137,40 +118,6 @@ export const AdminView: React.FC<AdminViewProps> = ({ locale, initialData }) => 
       setNewPrice('');
     } catch {}
   };
-
-  if (!isAuthenticated) {
-    return (
-      <div className={`container ${styles.adminContainer}`} style={{ maxWidth: '440px', margin: '4rem auto' }}>
-        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-xl)', padding: '2.5rem', textAlign: 'center' }}>
-          <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'rgba(6, 182, 212, 0.1)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-cyan)', marginBottom: '1.25rem' }}>
-            <Lock size={28} />
-          </div>
-          <h2 style={{ marginBottom: '0.5rem' }}>VOLT ADMIN</h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '2rem' }}>
-            {locale === 'ru' ? 'Введите ключ доступа администратора' : 'Enter administrator security key'}
-          </p>
-
-          <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <input
-              type="password"
-              placeholder={locale === 'ru' ? 'Пароль (демо: voltadmin2026)' : 'Key (demo: voltadmin2026)'}
-              value={authKey}
-              onChange={(e) => setAuthKey(e.target.value)}
-              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', color: 'white', outline: 'none' }}
-            />
-            {authError && (
-              <span style={{ color: '#ef4444', fontSize: '0.85rem' }}>
-                {locale === 'ru' ? 'Неверный ключ доступа' : 'Invalid passkey'}
-              </span>
-            )}
-            <Button variant="primary" size="lg" type="submit" fullWidth>
-              <span>{locale === 'ru' ? 'Войти в панель' : 'Access Dashboard'}</span>
-            </Button>
-          </form>
-        </div>
-      </div>
-    );
-  }
 
   const filteredOrders = data.orders.filter((o: any) => {
     if (orderFilter === 'ALL') return true;
