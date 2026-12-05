@@ -4,21 +4,22 @@
   height: 24px;
   padding: 0 0.6rem;
   font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   border-radius: var(--radius-full);
   white-space: nowrap;
 }
 
+/* NEW — neutral, near-black */
 .new {
-  background: #ffffff;
-  color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
+  background: var(--accent-primary);
+  color: #ffffff;
 }
 
+/* SALE / discount — the brand accent */
 .discount {
-  background: var(--accent-primary);
+  background: var(--brand);
   color: #ffffff;
 }
 

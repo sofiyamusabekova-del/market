@@ -1,6 +1,6 @@
 import './globals.css';
 import { headers } from 'next/headers';
-import { Inter, Manrope } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import { metadata as siteMetadata } from '@/lib/metadata';
 import { StoreProvider } from '@/lib/store';
 import { AuthProvider } from '@/components/providers/AuthProvider';
@@ -12,8 +12,8 @@ export const metadata = siteMetadata;
 
 export const viewport = { themeColor: '#ffffff' };
 
+// One family for the whole site: Inter covers Latin and Cyrillic and works at display sizes.
 const inter = Inter({ subsets: ['latin', 'cyrillic'], variable: '--font-inter', display: 'swap' });
-const manrope = Manrope({ subsets: ['latin', 'cyrillic'], variable: '--font-manrope', display: 'swap' });
 
 export default async function RootLayout({
   children,
@@ -24,7 +24,7 @@ export default async function RootLayout({
 
   return (
     // telegram-web-app.js writes CSS variables onto <html> before hydration
-    <html lang={locale} className={`${inter.variable} ${manrope.variable}`} suppressHydrationWarning>
+    <html lang={locale} className={inter.variable} suppressHydrationWarning>
       <head>
         <Script
           src="https://telegram.org/js/telegram-web-app.js"

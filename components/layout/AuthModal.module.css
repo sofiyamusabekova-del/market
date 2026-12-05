@@ -121,7 +121,7 @@
   left: 0;
   width: 100vw;
   height: 100vh;
-  background: rgba(22, 22, 23, 0.4);
+  background: var(--overlay);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   z-index: 99999;
@@ -170,10 +170,21 @@
 }
 
 .closeBtn {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
   background: transparent;
   border: none;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.closeBtn:hover {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 .modalDesc {
@@ -189,22 +200,30 @@
   justify-content: center;
   gap: 0.75rem;
   width: 100%;
-  padding: 0.85rem 1.25rem;
-  background: #ffffff;
-  color: #1f2937;
-  border: 1px solid #e5e7eb;
-  border-radius: var(--radius-lg);
-  font-size: 0.95rem;
-  font-weight: 600;
+  min-height: var(--control-lg);
+  padding: 0 1.25rem;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  font-size: 0.9375rem;
+  font-weight: var(--fw-semibold);
   cursor: pointer;
-  transition: all var(--transition-fast);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: border-color var(--transition-fast), background var(--transition-fast),
+    transform var(--dur-press) var(--ease-out);
 }
 
-.googleBtn:hover {
-  background: #f9fafb;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+.googleBtn:hover:not(:disabled) {
+  border-color: var(--text-primary);
+}
+
+.googleBtn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.googleBtn:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
 }
 
 .noticeText {

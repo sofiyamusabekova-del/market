@@ -3,28 +3,65 @@
 import React from 'react';
 import styles from './Button.module.css';
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'accent' | 'secondary' | 'outline' | 'ghost';
-  size?: 'sm' | 'md' | 'lg';
+export type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'outline' | 'ghost' | 'inverse';
+export type ButtonSize = 'sm' | 'md' | 'lg';
+
+interface ButtonStyleOptions {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
   fullWidth?: boolean;
+  className?: string;
+}
+
+/**
+ * Class names for the shared button look. Use it on links that act as buttons:
+ *   <Link href="/catalog" className={buttonClassName({ size: 'lg' })}>…</Link>
+ *
+ * Variants:
+ *   primary   — near-black, the default action
+ *   accent    — brand pink, at most one per screen
+ *   secondary — light grey fill
+ *   outline   — hairline border
+ *   ghost     — text only, grey hover
+ *   inverse   — white, for dark sections
+ */
+export function buttonClassName({
+  variant = 'primary',
+  size = 'md',
+  fullWidth = false,
+  className = '',
+}: ButtonStyleOptions = {}): string {
+  return [styles.button, styles[variant], styles[size], fullWidth ? styles.fullWidth : '', className]
+    .filter(Boolean)
+    .join(' ');
+}
+
+interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, ButtonStyleOptions {
   children: React.ReactNode;
+  /** Shows a spinner and blocks clicks (e.g. while an order is being sent). */
+  loading?: boolean;
 }
 
 export const Button: React.FC<ButtonProps> = ({
   variant = 'primary',
   size = 'md',
   fullWidth = false,
+  loading = false,
   className = '',
+  type = 'button',
+  disabled,
   children,
   ...props
 }) => {
   return (
     <button
-      className={`${styles.button} ${styles[variant]} ${styles[size]} ${
-        fullWidth ? styles.fullWidth : ''
-      } ${className}`}
+      type={type}
+      className={buttonClassName({ variant, size, fullWidth, className })}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
     >
+      {loading && <span className={styles.spinner} aria-hidden="true" />}
       {children}
     </button>
   );

@@ -1,7 +1,15 @@
 /* ==========================================================================
-   VOLTSTORE design system — light, editorial, restrained.
-   Token names are kept from the previous theme so every page module
-   picks up the new palette without per-file rewrites.
+   VOLT STORE design system — Apple Store × premium tech boutique.
+   85–90% neutrals; pink is a small brand accent (sale, active favourite,
+   counters, one CTA per screen at most). Token names from the previous theme
+   are kept so every page module picks up changes without per-file rewrites.
+
+   Contrast (WCAG 2.1, checked 2026-12-05):
+     #1D1D1F on #FFFFFF 16.8:1 · on #F5F5F7 15.5:1
+     #6E6E73 on #FFFFFF  5.1:1 · on #F5F5F7  4.7:1   → body secondary text
+     #86868B on #FFFFFF  3.6:1                        → large text / placeholders / meta only
+     #FFFFFF on #E0245E  4.6:1                        → brand fills with white text
+     #FF6FA3 on #171717  6.9:1                        → brand on dark sections
    ========================================================================== */
 :root {
   /* Surfaces */
@@ -12,15 +20,24 @@
   --bg-elevated: #f5f5f7;
   --bg-input: #f5f5f7;
   --bg-surface: #f5f5f7; /* used by older modules for inputs and inset surfaces */
-  --border-hover: rgba(29, 29, 31, 0.18);
-  --bg-dark: #161617;
-  --bg-dark-soft: #232325;
+  --bg-dark: #171717;
+  --bg-dark-soft: #262626;
+  --bg-dark-elevated: #2e2e2e;
+
+  /* Interactive surface states (neutral controls on white) */
+  --surface-hover: #ebebee;
+  --surface-active: #e3e3e6;
+  --overlay: rgba(23, 23, 23, 0.45);
+  --disabled-opacity: 0.4;
 
   /* Borders */
   --border-subtle: rgba(29, 29, 31, 0.09);
-  --border-strong: rgba(29, 29, 31, 0.18);
-  --border-focus: rgba(29, 29, 31, 0.5);
+  --border-default: rgba(29, 29, 31, 0.14);
+  --border-strong: rgba(29, 29, 31, 0.2);
+  --border-hover: rgba(29, 29, 31, 0.32);
+  --border-focus: #1d1d1f;
   --border-accent: rgba(29, 29, 31, 0.2);
+  --border-on-dark: rgba(255, 255, 255, 0.12);
 
   /* Typography colours */
   --text-primary: #1d1d1f;
@@ -30,15 +47,23 @@
   --text-on-dark: #f5f5f7;
   --text-on-dark-muted: #a1a1a6;
 
-  /* Accent — monochrome: interactive elements are near-black */
+  /* Brand accent — pink, used sparingly */
+  --brand: #e0245e;
+  --brand-hover: #c81e52;
+  --brand-active: #b01a48;
+  --brand-soft: rgba(224, 36, 94, 0.08);
+  --brand-on-dark: #ff6fa3;
+
+  /* Primary interactive colour stays near-black (buttons, active nav, cart) */
   --accent-primary: #1d1d1f;
   --accent-hover: #3a3a3c;
+  --accent-active: #000000;
   --accent-soft: rgba(29, 29, 31, 0.06);
   --accent-glow: rgba(29, 29, 31, 0.12);
   --accent-cyan: #1d1d1f; /* legacy alias used by older modules */
   --accent-gradient: #1d1d1f; /* legacy alias: gradients are retired */
   --badge-new: #1d1d1f;
-  --badge-discount: #1d1d1f;
+  --badge-discount: var(--brand);
 
   /* Status */
   --success: #1f9d55;
@@ -49,22 +74,59 @@
   --danger-soft: rgba(217, 45, 32, 0.08);
   --star: #f5a623;
 
-  /* Type */
+  /* Type — one family (Inter, Latin + Cyrillic) for display and text */
   --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-display: var(--font-manrope), var(--font-inter), -apple-system, sans-serif;
+  --font-display: var(--font-sans);
+
+  /* Type scale — fluid between 360px and 1440px viewports */
+  --fs-display: clamp(2.75rem, 1.6rem + 5.2vw, 5.5rem);
+  --fs-h1: clamp(2.25rem, 1.5rem + 3.4vw, 3.75rem);
+  --fs-h2: clamp(1.875rem, 1.35rem + 2.3vw, 3rem);
+  --fs-h3: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+  --fs-h4: 1.125rem;
+  --fs-lead: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+  --fs-body: 1rem;
+  --fs-sm: 0.875rem;
+  --fs-xs: 0.75rem;
+
+  --lh-display: 1.02;
+  --lh-heading: 1.1;
+  --lh-snug: 1.3;
+  --lh-body: 1.55;
+
+  --tracking-display: -0.045em;
+  --tracking-heading: -0.032em;
+  --tracking-snug: -0.015em;
+  --tracking-body: -0.006em;
+  --tracking-eyebrow: 0.12em;
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
 
   /* Radii */
+  --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
   --radius-xl: 28px;
   --radius-full: 9999px;
+  --radius-card: var(--radius-lg);
+  --radius-control: var(--radius-md);
+
+  /* Control sizes (min 44px touch target on primary actions) */
+  --control-sm: 36px;
+  --control-md: 44px;
+  --control-lg: 52px;
 
   /* Shadows — soft, never heavy */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-card: 0 12px 32px -12px rgba(0, 0, 0, 0.12);
   --shadow-pop: 0 24px 60px -20px rgba(0, 0, 0, 0.22);
   --shadow-glow: none;
+  --ring-focus: 0 0 0 4px rgba(29, 29, 31, 0.1);
+  --ring-error: 0 0 0 4px rgba(217, 45, 32, 0.12);
 
   /* Spacing rhythm */
   --section-y: clamp(4.5rem, 9vw, 8rem);
@@ -105,7 +167,9 @@ body {
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 16px;
-  line-height: 1.5;
+  line-height: var(--lh-body);
+  letter-spacing: var(--tracking-body);
+  font-feature-settings: 'cv11', 'ss01'; /* Inter: single-storey a, open digits */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -155,12 +219,23 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+  letter-spacing: inherit;
+}
+
+::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-primary);
+  outline: 2px solid var(--border-focus);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
+}
+
+/* Focus on dark sections stays visible */
+.on-dark :focus-visible {
+  outline-color: var(--text-on-dark);
 }
 
 [id] {
@@ -197,24 +272,72 @@ p {
 }
 
 h1 {
-  font-size: clamp(2rem, 4vw, 3rem);
-  font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: -0.035em;
+  font-size: var(--fs-h1);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-heading);
+  letter-spacing: var(--tracking-heading);
 }
 
 h2 {
-  font-size: clamp(1.75rem, 3.4vw, 2.75rem);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-heading);
+  letter-spacing: var(--tracking-heading);
 }
 
 h3 {
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.015em;
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-snug);
+  letter-spacing: var(--tracking-snug);
+}
+
+h4 {
+  font-size: var(--fs-h4);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-snug);
+  letter-spacing: var(--tracking-snug);
+}
+
+/* Utility type styles for places where the semantic tag differs from the look */
+.text-display {
+  font-family: var(--font-display);
+  font-size: var(--fs-display);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-display);
+  letter-spacing: var(--tracking-display);
+}
+
+.text-lead {
+  font-size: var(--fs-lead);
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.text-sm {
+  font-size: var(--fs-sm);
+}
+
+.text-secondary {
+  color: var(--text-secondary);
+}
+
+/* Cards: one surface style for product, category and info cards */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-normal);
+}
+
+.card-interactive:hover {
+  border-color: var(--border-default);
+  box-shadow: var(--shadow-card);
+}
+
+.card-muted {
+  background: var(--bg-secondary);
+  border-color: transparent;
 }
 
 .sr-only {
@@ -227,13 +350,27 @@ h3 {
 }
 
 /* Shared editorial helpers */
+/* Small caps label above headings ("PREMIUM TECHNOLOGY"). Uses the AA-safe grey:
+   at 12–13px the lighter #86868B would fail contrast. */
 .eyebrow {
   display: inline-block;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-eyebrow);
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--text-secondary);
+}
+
+.on-dark .eyebrow {
+  color: var(--text-on-dark-muted);
+}
+
+.eyebrow-brand {
+  color: var(--brand);
+}
+
+.on-dark .eyebrow-brand {
+  color: var(--brand-on-dark);
 }
 
 .page-title {

@@ -7,7 +7,7 @@
 ## Прогресс по порядку реализации
 
 - [x] 1. Project Audit — отчёт в [AUDIT.md](AUDIT.md)
-- [ ] 2. Design System
+- [x] 2. Design System — токены в `app/globals.css`, витрина `/ru/ui` (только dev)
 - [ ] 3. Header
 - [ ] 4. Footer
 - [ ] 5. Homepage Hero
@@ -82,37 +82,37 @@
 
 ### 2.1. Цветовая палитра
 
-Создать единую систему CSS variables.
+Создать единую систему CSS variables. Все токены — в `app/globals.css`, витрина — `/ru/ui` (только в dev).
 
-- [ ] Background: #FFFFFF.
-- [ ] Secondary background: #F5F5F7.
-- [ ] Primary text: #1D1D1F.
-- [ ] Secondary text: #86868B.
-- [ ] Dark sections: #171717.
-- [ ] Настроить цвета границ.
-- [ ] Настроить цвета hover и active.
-- [ ] Проверить контрастность.
+- [x] Background: #FFFFFF.
+- [x] Secondary background: #F5F5F7.
+- [x] Primary text: #1D1D1F.
+- [x] Secondary text: #86868B. — `--text-muted`. Для основного текста #86868B не проходит контраст (3.6:1 при норме 4.5:1), поэтому основной вторичный текст — `--text-secondary` #6E6E73 (5.1:1), а #86868B — только для плейсхолдеров и крупных подписей.
+- [x] Dark sections: #171717.
+- [x] Настроить цвета границ. — `--border-subtle/default/strong/hover/focus/on-dark`.
+- [x] Настроить цвета hover и active. — `--surface-hover/active`, `--accent-hover/active`, `--brand-hover/active`.
+- [x] Проверить контрастность. — результаты в комментарии в начале `globals.css`. Розовый `--brand` #E0245E (белый текст 4.6:1), на тёмном фоне `--brand-on-dark` #FF6FA3 (6.9:1).
 
 ### 2.2. Typography
 
-- [ ] Выбрать Inter или Manrope с поддержкой кириллицы.
-- [ ] Создать систему размеров заголовков.
-- [ ] Настроить размеры основного текста.
-- [ ] Настроить letter-spacing.
-- [ ] Настроить line-height.
-- [ ] Создать адаптивную типографическую шкалу.
-- [ ] Проверить сочетание русского и английского текста.
+- [x] Выбрать Inter или Manrope с поддержкой кириллицы. — Inter; Manrope больше не загружается.
+- [x] Создать систему размеров заголовков. — `--fs-display`, `--fs-h1`…`--fs-h4`.
+- [x] Настроить размеры основного текста. — `--fs-lead/body/sm/xs`.
+- [x] Настроить letter-spacing. — `--tracking-*`.
+- [x] Настроить line-height. — `--lh-*`.
+- [x] Создать адаптивную типографическую шкалу. — `clamp()` от 360 до 1440px.
+- [x] Проверить сочетание русского и английского текста. — проверено на `/ru/ui`.
 
 ### 2.3. UI Components
 
-- [ ] Унифицировать кнопки.
-- [ ] Унифицировать карточки.
-- [ ] Унифицировать поля ввода.
-- [ ] Унифицировать модальные окна.
-- [ ] Настроить border radius.
-- [ ] Настроить тени и границы.
-- [ ] Настроить hover, focus, active и disabled.
-- [ ] Использовать единую библиотеку иконок.
+- [x] Унифицировать кнопки. — `Button` с вариантами primary/accent/secondary/outline/ghost/inverse, состоянием `loading` и `buttonClassName()` для ссылок.
+- [x] Унифицировать карточки. — глобальные `.card`, `.card-interactive`, `.card-muted`; страницы переводятся на них на своих этапах.
+- [x] Унифицировать поля ввода. — новый `components/ui/Field.tsx` (`Field`, `Input`, `Select`, `Textarea`) с привязкой подписи и ошибки. Формы checkout и каталога переводятся на него на этапах 10 и 12.
+- [x] Унифицировать модальные окна. — оверлей `--overlay`, радиус `--radius-xl`, тень `--shadow-pop`; `AuthModal` переведён на токены. Модалка оплаты — на этапе 12.
+- [x] Настроить border radius. — `--radius-xs…xl`, `--radius-card`, `--radius-control`.
+- [x] Настроить тени и границы. — `--shadow-*`, `--ring-focus`, `--ring-error`.
+- [x] Настроить hover, focus, active и disabled. — во всех вариантах кнопок и полей; общий `:focus-visible`.
+- [x] Использовать единую библиотеку иконок. — `lucide-react`, других библиотек иконок нет.
 
 ---
 

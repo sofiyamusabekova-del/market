@@ -75,7 +75,7 @@
 
 .favActive,
 .favActive:hover {
-  color: var(--accent-primary);
+  color: var(--brand);
 }
 
 /* Compare is secondary — hidden until hover only for a real mouse; touch and
