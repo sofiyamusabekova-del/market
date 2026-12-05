@@ -1,28 +1,41 @@
 import { MetadataRoute } from 'next';
-import { mockProducts } from '@/mocks/products';
+import { getCategories, getProducts } from '@/lib/server-api';
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://voltstore.uz';
+export const revalidate = 3600;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://voltstore.uz').replace(/\/$/, '');
   const locales = ['ru', 'en'];
+  const [products, categories] = await Promise.all([getProducts(), getCategories()]);
+  const now = new Date();
 
   const routes: MetadataRoute.Sitemap = [];
 
   locales.forEach((locale) => {
     routes.push(
-      { url: `${baseUrl}/${locale}`, lastModified: new Date(), changeFrequency: 'daily', priority: 1.0 },
-      { url: `${baseUrl}/${locale}/catalog`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.9 },
-      { url: `${baseUrl}/${locale}/about`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
-      { url: `${baseUrl}/${locale}/delivery`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
-      { url: `${baseUrl}/${locale}/warranty`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
-      { url: `${baseUrl}/${locale}/contacts`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
-      { url: `${baseUrl}/${locale}/privacy`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 },
-      { url: `${baseUrl}/${locale}/terms`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 }
+      { url: `${baseUrl}/${locale}`, lastModified: now, changeFrequency: 'daily', priority: 1.0 },
+      { url: `${baseUrl}/${locale}/catalog`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
+      { url: `${baseUrl}/${locale}/about`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
+      { url: `${baseUrl}/${locale}/delivery`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
+      { url: `${baseUrl}/${locale}/warranty`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
+      { url: `${baseUrl}/${locale}/contacts`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
+      { url: `${baseUrl}/${locale}/privacy`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
+      { url: `${baseUrl}/${locale}/terms`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 }
     );
 
-    mockProducts.forEach((product) => {
+    categories.forEach((category) => {
+      routes.push({
+        url: `${baseUrl}/${locale}/catalog/${category.slug}`,
+        lastModified: now,
+        changeFrequency: 'daily',
+        priority: 0.8,
+      });
+    });
+
+    products.forEach((product) => {
       routes.push({
         url: `${baseUrl}/${locale}/product/${product.slug}`,
-        lastModified: new Date(),
+        lastModified: now,
         changeFrequency: 'weekly',
         priority: 0.8,
       });

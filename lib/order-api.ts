@@ -2,6 +2,7 @@ import { prisma } from './prisma';
 import { CustomerInfo, Order, OrderItem } from './store';
 import { generateOrderNumber } from './order-number';
 import { getDeliveryFee } from './delivery';
+import { isDemoCatalog } from './server-api';
 
 interface OrderItemInput {
   productId: string;
@@ -96,41 +97,12 @@ export async function createServerOrder(input: ServerOrderInput): Promise<{
 
   // Заказ создаётся всегда в статусе "ожидает оплаты"; оплаченным его делает только
   // подтверждённое платёжное событие (lib/payment.ts → processPaymentEvent).
-  if (!prisma) {
-    const { mockProducts } = await import('@/mocks/products');
-    let subtotal = 0;
-    const orderItems: OrderItem[] = [];
-
-    for (const item of items) {
-      const prod = mockProducts.find((p) => p.id === item.productId);
-      if (!prod) {
-        return { success: false, error: `Product ${item.productId} is no longer available` };
-      }
-      subtotal += prod.price * item.quantity;
-      orderItems.push({
-        id: prod.id,
-        slug: prod.slug,
-        title: prod.title,
-        price: prod.price,
-        quantity: item.quantity,
-        image: prod.images[0] || '',
-      });
-    }
-
-    return {
-      success: true,
-      order: {
-        orderNumber,
-        createdAt: new Date().toISOString(),
-        items: orderItems,
-        customer,
-        subtotal,
-        discount: 0,
-        deliveryFee,
-        total: subtotal + deliveryFee,
-        status: 'pending',
-      },
-    };
+  //
+  // Витрина показывает демо-каталог, пока в базе нет товаров (см. isDemoCatalog). Тогда
+  // цены и наличие проверяются по тому же демо-каталогу, а сам заказ всё равно сохраняется
+  // в базу (если она подключена), чтобы работали оплата, страница заказа и админка.
+  if (!prisma || (await isDemoCatalog())) {
+    return createDemoCatalogOrder(items, customer, orderNumber, deliveryFee);
   }
 
   const db = prisma;
@@ -252,4 +224,99 @@ export async function createServerOrder(input: ServerOrderInput): Promise<{
       : 'Failed to place order';
     return { success: false, error: message };
   }
+}
+
+/**
+ * Заказ по демо-каталогу (mocks/products.ts). Цены, наличие и остаток берутся на сервере
+ * из того же набора, что видит витрина. Остатки демо-товаров нигде не хранятся, поэтому
+ * не списываются: проверяется только, что количество не превышает stockCount.
+ * Если база подключена, заказ сохраняется в неё (без ссылки на товар: productId = null).
+ */
+async function createDemoCatalogOrder(
+  items: OrderItemInput[],
+  customer: CustomerInfo,
+  orderNumber: string,
+  deliveryFee: number
+): Promise<{ success: boolean; order?: Order; error?: string }> {
+  const { mockProducts } = await import('@/mocks/products');
+  let subtotal = 0;
+  const orderItems: OrderItem[] = [];
+
+  for (const item of items) {
+    const prod = mockProducts.find((p) => p.id === item.productId);
+    if (!prod || !prod.inStock) {
+      return { success: false, error: `Product ${item.productId} is no longer available` };
+    }
+    if (item.quantity > prod.stockCount) {
+      return { success: false, error: `Insufficient stock for ${prod.title.ru}` };
+    }
+    subtotal += prod.price * item.quantity;
+    orderItems.push({
+      id: prod.id,
+      slug: prod.slug,
+      title: prod.title,
+      price: prod.price,
+      quantity: item.quantity,
+      image: prod.images[0] || '',
+    });
+  }
+
+  const total = subtotal + deliveryFee;
+  let createdAt = new Date().toISOString();
+
+  if (prisma) {
+    try {
+      const created = await prisma.order.create({
+        data: {
+          orderNumber,
+          customerName: customer.fullName,
+          customerPhone: customer.phone,
+          customerEmail: customer.email || undefined,
+          city: customer.city,
+          address: customer.address,
+          deliveryMethod: customer.deliveryMethod,
+          paymentMethod: customer.paymentMethod,
+          subtotal,
+          discount: 0,
+          deliveryFee,
+          total,
+          status: 'PENDING',
+          notes: customer.notes || undefined,
+          items: {
+            create: orderItems.map((i) => ({
+              titleRu: i.title.ru,
+              titleEn: i.title.en,
+              price: i.price,
+              quantity: i.quantity,
+              image: i.image,
+            })),
+          },
+        },
+      });
+      createdAt = created.createdAt.toISOString();
+    } catch (error) {
+      console.error('Order creation error (demo catalog):', error);
+      return { success: false, error: 'Failed to place order' };
+    }
+  }
+
+  const order: Order = {
+    orderNumber,
+    createdAt,
+    items: orderItems,
+    customer,
+    subtotal,
+    discount: 0,
+    deliveryFee,
+    total,
+    status: 'pending',
+  };
+
+  if (prisma) {
+    import('./telegram-bot').then(({ sendTelegramOrderNotification }) => {
+      sendTelegramOrderNotification({ order, paymentStatus: order.status as any }).catch(() => {});
+    });
+  }
+
+  return { success: true, order };
 }

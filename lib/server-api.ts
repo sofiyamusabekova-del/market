@@ -2,8 +2,68 @@ import { prisma } from './prisma';
 import { mockCategories, mockProducts } from '@/mocks/products';
 import { Product, Category } from '@/types';
 
+/**
+ * Каталог берётся целиком из одного источника: либо из базы, либо из демо-набора
+ * (mocks/products.ts). Демо-набор используется, только когда базы нет, она недоступна
+ * или в ней ещё нет ни одного товара. Смешивать источники нельзя: витрина и оформление
+ * заказа (lib/order-api.ts) должны видеть одни и те же товары и ID.
+ */
+const SOURCE_TTL_MS = 60_000;
+let sourceCache: { demo: boolean; checkedAt: number } | null = null;
+
+export async function isDemoCatalog(): Promise<boolean> {
+  if (!prisma) return true;
+  if (sourceCache && Date.now() - sourceCache.checkedAt < SOURCE_TTL_MS) {
+    return sourceCache.demo;
+  }
+  let demo: boolean;
+  try {
+    demo = (await prisma.product.count()) === 0;
+  } catch (error) {
+    console.warn('Database unavailable, using the demo catalog:', error);
+    demo = true;
+  }
+  sourceCache = { demo, checkedAt: Date.now() };
+  return demo;
+}
+
+type SortBy = 'popular' | 'price_asc' | 'price_desc' | 'rating' | 'new';
+
+function getDemoProducts(options?: {
+  categorySlug?: string;
+  search?: string;
+  sortBy?: SortBy;
+  limit?: number;
+}): Product[] {
+  let result = [...mockProducts];
+
+  if (options?.categorySlug) {
+    result = result.filter((p) => p.categorySlug === options.categorySlug);
+  }
+  if (options?.search) {
+    const q = options.search.toLowerCase();
+    result = result.filter(
+      (p) =>
+        p.title.ru.toLowerCase().includes(q) ||
+        p.title.en.toLowerCase().includes(q) ||
+        p.categorySlug.toLowerCase().includes(q)
+    );
+  }
+  if (options?.sortBy) {
+    if (options.sortBy === 'price_asc') result.sort((a, b) => a.price - b.price);
+    else if (options.sortBy === 'price_desc') result.sort((a, b) => b.price - a.price);
+    else if (options.sortBy === 'rating') result.sort((a, b) => b.rating - a.rating);
+    else if (options.sortBy === 'popular') result.sort((a, b) => b.reviewCount - a.reviewCount);
+    else if (options.sortBy === 'new') result.sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0));
+  }
+  if (options?.limit) {
+    result = result.slice(0, options.limit);
+  }
+  return result;
+}
+
 export async function getCategories(): Promise<Category[]> {
-  if (!prisma) {
+  if (!prisma || (await isDemoCatalog())) {
     return mockCategories;
   }
 
@@ -11,10 +71,6 @@ export async function getCategories(): Promise<Category[]> {
     const categories = await prisma.category.findMany({
       orderBy: { nameRu: 'asc' },
     });
-
-    if (!categories || categories.length === 0) {
-      return mockCategories;
-    }
 
     return categories.map((c) => ({
       id: c.id,
@@ -24,42 +80,50 @@ export async function getCategories(): Promise<Category[]> {
       itemCount: c.itemCount,
     }));
   } catch (error) {
-    console.warn('Database unavailable, falling back to mock categories:', error);
-    return mockCategories;
+    console.error('Failed to load categories:', error);
+    return [];
   }
+}
+
+const productInclude = {
+  category: true,
+  images: { orderBy: { order: 'asc' as const } },
+  attributes: true,
+};
+
+function mapDbProduct(p: any): Product {
+  return {
+    id: p.id,
+    slug: p.slug,
+    title: { ru: p.titleRu, en: p.titleEn },
+    subtitle: p.subtitleRu ? { ru: p.subtitleRu, en: p.subtitleEn || '' } : undefined,
+    price: p.price,
+    oldPrice: p.oldPrice ?? undefined,
+    discountPercent: p.discountPercent ?? undefined,
+    rating: p.rating,
+    reviewCount: p.reviewCount,
+    categorySlug: p.category.slug,
+    images: p.images.map((img: { url: string }) => img.url),
+    inStock: p.inStock,
+    stockCount: p.stockCount,
+    isBestseller: p.isBestseller,
+    isNew: p.isNew,
+    attributes: p.attributes.map((a: { nameRu: string; nameEn: string; valueRu: string; valueEn: string }) => ({
+      name: { ru: a.nameRu, en: a.nameEn },
+      value: { ru: a.valueRu, en: a.valueEn },
+    })),
+    description: { ru: p.descriptionRu, en: p.descriptionEn },
+  };
 }
 
 export async function getProducts(options?: {
   categorySlug?: string;
   search?: string;
-  sortBy?: 'popular' | 'price_asc' | 'price_desc' | 'rating' | 'new';
+  sortBy?: SortBy;
   limit?: number;
 }): Promise<Product[]> {
-  if (!prisma) {
-    let result = [...mockProducts];
-
-    if (options?.categorySlug) {
-      result = result.filter((p) => p.categorySlug === options.categorySlug);
-    }
-    if (options?.search) {
-      const q = options.search.toLowerCase();
-      result = result.filter(
-        (p) =>
-          p.title.ru.toLowerCase().includes(q) ||
-          p.title.en.toLowerCase().includes(q) ||
-          p.categorySlug.toLowerCase().includes(q)
-      );
-    }
-    if (options?.sortBy) {
-      if (options.sortBy === 'price_asc') result.sort((a, b) => a.price - b.price);
-      else if (options.sortBy === 'price_desc') result.sort((a, b) => b.price - a.price);
-      else if (options.sortBy === 'rating') result.sort((a, b) => b.rating - a.rating);
-      else if (options.sortBy === 'new') result.sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0));
-    }
-    if (options?.limit) {
-      result = result.slice(0, options.limit);
-    }
-    return result;
+  if (!prisma || (await isDemoCatalog())) {
+    return getDemoProducts(options);
   }
 
   try {
@@ -85,87 +149,30 @@ export async function getProducts(options?: {
       where,
       orderBy,
       take: options?.limit,
-      include: {
-        category: true,
-        images: { orderBy: { order: 'asc' } },
-        attributes: true,
-      },
+      include: productInclude,
     });
 
-    if (!products || products.length === 0) {
-      return mockProducts;
-    }
-
-    return products.map((p) => ({
-      id: p.id,
-      slug: p.slug,
-      title: { ru: p.titleRu, en: p.titleEn },
-      subtitle: p.subtitleRu ? { ru: p.subtitleRu, en: p.subtitleEn || '' } : undefined,
-      price: p.price,
-      oldPrice: p.oldPrice ?? undefined,
-      discountPercent: p.discountPercent ?? undefined,
-      rating: p.rating,
-      reviewCount: p.reviewCount,
-      categorySlug: p.category.slug,
-      images: p.images.map((img) => img.url),
-      inStock: p.inStock,
-      stockCount: p.stockCount,
-      isBestseller: p.isBestseller,
-      isNew: p.isNew,
-      attributes: p.attributes.map((a) => ({
-        name: { ru: a.nameRu, en: a.nameEn },
-        value: { ru: a.valueRu, en: a.valueEn },
-      })),
-      description: { ru: p.descriptionRu, en: p.descriptionEn },
-    }));
+    // Пустой результат — это честный ответ («ничего не найдено»), а не повод показать демо-товары.
+    return products.map(mapDbProduct);
   } catch (error) {
-    console.warn('Database error, falling back to mock products:', error);
-    return mockProducts;
+    console.error('Failed to load products:', error);
+    return [];
   }
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {
-  if (!prisma) {
+  if (!prisma || (await isDemoCatalog())) {
     return mockProducts.find((p) => p.slug === slug) || null;
   }
 
   try {
     const p = await prisma.product.findUnique({
       where: { slug },
-      include: {
-        category: true,
-        images: { orderBy: { order: 'asc' } },
-        attributes: true,
-      },
+      include: productInclude,
     });
-
-    if (!p) {
-      return mockProducts.find((prod) => prod.slug === slug) || null;
-    }
-
-    return {
-      id: p.id,
-      slug: p.slug,
-      title: { ru: p.titleRu, en: p.titleEn },
-      subtitle: p.subtitleRu ? { ru: p.subtitleRu, en: p.subtitleEn || '' } : undefined,
-      price: p.price,
-      oldPrice: p.oldPrice ?? undefined,
-      discountPercent: p.discountPercent ?? undefined,
-      rating: p.rating,
-      reviewCount: p.reviewCount,
-      categorySlug: p.category.slug,
-      images: p.images.map((img) => img.url),
-      inStock: p.inStock,
-      stockCount: p.stockCount,
-      isBestseller: p.isBestseller,
-      isNew: p.isNew,
-      attributes: p.attributes.map((a) => ({
-        name: { ru: a.nameRu, en: a.nameEn },
-        value: { ru: a.valueRu, en: a.valueEn },
-      })),
-      description: { ru: p.descriptionRu, en: p.descriptionEn },
-    };
+    return p ? mapDbProduct(p) : null;
   } catch (error) {
-    return mockProducts.find((prod) => prod.slug === slug) || null;
+    console.error('Failed to load product:', slug, error);
+    return null;
   }
 }
