@@ -4,7 +4,7 @@
 export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <html lang="ru">
-      <body style={{ background: '#0b0c10', color: '#fff', fontFamily: 'system-ui, sans-serif' }}>
+      <body style={{ background: '#ffffff', color: '#1d1d1f', fontFamily: 'system-ui, sans-serif' }}>
         <div role="alert" style={{ textAlign: 'center', padding: '6rem 1rem' }}>
           <h1>Что-то пошло не так · Something went wrong</h1>
           <button

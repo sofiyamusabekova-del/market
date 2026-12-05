@@ -6,20 +6,20 @@ export default async function LocaleNotFound() {
   const locale = ru ? 'ru' : 'en';
 
   return (
-    <div className="container" style={{ textAlign: 'center', padding: '6rem 1rem' }}>
-      <div style={{ fontSize: '4rem', fontWeight: 800, color: 'var(--accent-cyan)' }}>404</div>
-      <h1 style={{ margin: '1rem 0 0.5rem' }}>{ru ? 'Страница не найдена' : 'Page not found'}</h1>
-      <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem' }}>
+    <div className="container status-page">
+      <div className="status-code" aria-hidden="true">404</div>
+      <h1>{ru ? 'Страница не найдена' : 'Page not found'}</h1>
+      <p>
         {ru
           ? 'Возможно, страница была удалена или ссылка указана неверно.'
           : 'The page may have been removed or the link is incorrect.'}
       </p>
-      <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-        <Link href={`/${locale}`} style={{ color: 'var(--accent-cyan)' }}>
-          {ru ? 'На главную' : 'Home'}
+      <div className="status-actions">
+        <Link href={`/${locale}/catalog`} className="btn">
+          {ru ? 'Перейти в каталог' : 'Browse catalog'}
         </Link>
-        <Link href={`/${locale}/catalog`} style={{ color: 'var(--accent-cyan)' }}>
-          {ru ? 'В каталог' : 'Catalog'}
+        <Link href={`/${locale}`} className="btn-ghost">
+          {ru ? 'На главную' : 'Home'}
         </Link>
       </div>
     </div>

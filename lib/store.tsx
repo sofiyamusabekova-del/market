@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Product, CartItem } from '@/types';
 import { generateOrderNumber } from './order-number';
 import { getDeliveryFee } from './delivery';
+import { showToast } from '@/components/ui/Toaster';
 
 export interface OrderItem {
   id: string;
@@ -163,6 +164,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       saveCartToStorage(updated);
       return updated;
     });
+    showToast({ kind: 'cart', title: product.title });
   };
 
   const removeFromCart = (productId: string) => {

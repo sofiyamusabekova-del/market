@@ -1,0 +1,247 @@
+.slider {
+  position: relative;
+}
+
+.viewport {
+  display: grid;
+}
+
+/* Slides stack in one grid cell and cross-fade */
+.slide {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 600ms var(--ease-out), visibility 0s linear 600ms;
+}
+
+.active {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 600ms var(--ease-out), visibility 0s;
+}
+
+.copy > * {
+  transform: translateY(14px);
+  opacity: 0;
+  transition: transform 700ms var(--ease-out), opacity 700ms var(--ease-out);
+}
+
+.active .copy > * {
+  transform: none;
+  opacity: 1;
+}
+
+.active .copy > :nth-child(2) { transition-delay: 60ms; }
+.active .copy > :nth-child(3) { transition-delay: 120ms; }
+.active .copy > :nth-child(4) { transition-delay: 180ms; }
+.active .copy > :nth-child(5) { transition-delay: 240ms; }
+
+.tag {
+  display: inline-flex;
+  height: 28px;
+  padding: 0 0.75rem;
+  align-items: center;
+  border-radius: var(--radius-full);
+  background: #fff;
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.title {
+  margin-top: 1.25rem;
+  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  color: var(--text-on-dark);
+  max-width: 16ch;
+}
+
+.subtitle {
+  margin-top: 1rem;
+  color: var(--text-on-dark-muted);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  max-width: 40ch;
+}
+
+.prices {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.85rem;
+  margin-top: 1.75rem;
+}
+
+.price {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #fff;
+}
+
+.oldPrice {
+  font-size: 1.0625rem;
+  color: var(--text-on-dark-muted);
+  text-decoration: line-through;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.buy,
+.more {
+  height: 48px;
+  padding: 0 1.6rem;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-full);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.buy {
+  background: #fff;
+  color: var(--text-primary);
+}
+
+.buy:hover:not(:disabled) {
+  background: #e8e8ed;
+}
+
+.buy:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.more {
+  color: var(--text-on-dark);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.more:hover {
+  border-color: #fff;
+}
+
+.visual {
+  position: relative;
+  aspect-ratio: 5 / 4;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  background: var(--bg-dark-soft);
+}
+
+.visual img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.06);
+  transition: transform 1400ms var(--ease-out);
+}
+
+.active .visual img {
+  transform: scale(1);
+}
+
+/* Controls */
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: clamp(2rem, 4vw, 3rem);
+}
+
+.dots {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.dot {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.28);
+  overflow: hidden;
+  transition: width var(--transition-normal), background var(--transition-normal);
+}
+
+.dot:hover {
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.dotActive {
+  width: 36px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.progress {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  transform-origin: left;
+  animation: progress 7000ms linear forwards;
+}
+
+.dotActive:not(:has(.progress)) {
+  background: #fff;
+}
+
+@keyframes progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.arrows {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.arrow {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.arrow:hover {
+  background: #fff;
+  border-color: #fff;
+  color: var(--text-primary);
+}
+
+@media (max-width: 860px) {
+  .slide {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+  .visual {
+    order: -1;
+    aspect-ratio: 4 / 3;
+  }
+  .title {
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress {
+    display: none;
+  }
+}

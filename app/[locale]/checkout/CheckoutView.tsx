@@ -339,7 +339,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
                     </div>
                   </div>
                 </div>
-                <div className={styles.optionPrice} style={{ color: '#4ade80' }}>
+                <div className={styles.optionPrice} style={{ color: 'var(--success)' }}>
                   {locale === 'ru' ? 'Бесплатно' : 'Free'}
                 </div>
               </div>
@@ -520,7 +520,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
           {discountTotal > 0 && (
             <div className={styles.summaryRow}>
               <span>{locale === 'ru' ? 'Скидка' : 'Discount'}</span>
-              <span style={{ color: '#4ade80' }}>
+              <span style={{ color: 'var(--success)' }}>
                 - <Price amount={discountTotal} locale={locale} size="sm" />
               </span>
             </div>
@@ -558,11 +558,11 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
             />
             <span>
               {locale === 'ru' ? 'Я принимаю ' : 'I accept the '}
-              <Link href={`/${locale}/terms`} target="_blank" style={{ color: 'var(--accent-cyan)' }}>
+              <Link href={`/${locale}/terms`} target="_blank" style={{ color: 'var(--text-primary)', textDecoration: 'underline' }}>
                 {locale === 'ru' ? 'условия продажи' : 'terms of sale'}
               </Link>
               {locale === 'ru' ? ' и ' : ' and '}
-              <Link href={`/${locale}/privacy`} target="_blank" style={{ color: 'var(--accent-cyan)' }}>
+              <Link href={`/${locale}/privacy`} target="_blank" style={{ color: 'var(--text-primary)', textDecoration: 'underline' }}>
                 {locale === 'ru' ? 'политику конфиденциальности' : 'privacy policy'}
               </Link>
             </span>
@@ -611,7 +611,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
             <div className={styles.testCardPreview}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '0.8rem', letterSpacing: '2px', opacity: 0.8 }}>VOLT CARD</span>
-                <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#38bdf8' }}>TEST DEMO</span>
+                <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#fff' }}>TEST DEMO</span>
               </div>
               <div style={{ fontSize: '1.3rem', letterSpacing: '3px', fontFamily: 'monospace' }}>
                 8600 •••• •••• 4242

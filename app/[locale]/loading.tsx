@@ -1,25 +1,15 @@
+// Route-level placeholder: a quiet bar under the header instead of a spinner.
 export default function Loading() {
   return (
-    <div
-      className="container"
-      aria-busy="true"
-      aria-live="polite"
-      style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '6rem 1rem' }}
-    >
-      <div
-        style={{
-          width: 40,
-          height: 40,
-          borderRadius: '50%',
-          border: '3px solid var(--border-subtle)',
-          borderTopColor: 'var(--accent-cyan)',
-          animation: 'volt-spin 0.8s linear infinite',
-        }}
-      />
-      <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
-        Загрузка… / Loading…
-      </span>
-      <style>{`@keyframes volt-spin { to { transform: rotate(360deg); } }`}</style>
+    <div className="container" aria-busy="true" aria-live="polite" style={{ padding: 'clamp(2rem, 5vw, 3.5rem) 0 6rem' }}>
+      <span className="sr-only">Загрузка… / Loading…</span>
+      <div className="skeleton" style={{ height: 14, width: 120 }} />
+      <div className="skeleton" style={{ height: 48, width: 'min(420px, 80%)', marginTop: 16 }} />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '1.5rem', marginTop: 48 }}>
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="skeleton" style={{ aspectRatio: '1 / 1', borderRadius: 18 }} />
+        ))}
+      </div>
     </div>
   );
 }

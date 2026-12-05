@@ -3,6 +3,8 @@ import { Locale } from '@/lib/i18n';
 import { getCategories, getProducts } from '@/lib/server-api';
 import { CatalogView } from '@/components/catalog/CatalogView';
 import { notFound } from 'next/navigation';
+import Link from 'next/link';
+import { CatalogSkeleton } from '@/components/catalog/CatalogSkeleton';
 
 interface CategoryPageProps {
   params: Promise<{ locale: string; categorySlug: string }>;
@@ -24,17 +26,20 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   }
 
   return (
-    <div className="container" style={{ paddingTop: '2rem', paddingBottom: '3rem' }}>
-      <div style={{ marginBottom: '1.5rem' }}>
-        <h1>{currentCategory.name[locale]}</h1>
-        <p style={{ color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+    <div className="container" style={{ paddingBottom: 'var(--section-y)' }}>
+      <header className="page-title">
+        <nav aria-label={locale === 'ru' ? 'Навигация' : 'Breadcrumb'} className="eyebrow">
+          <Link href={`/${locale}/catalog`}>{locale === 'ru' ? 'Каталог' : 'Catalog'}</Link>
+        </nav>
+        <h1 style={{ marginTop: '0.5rem' }}>{currentCategory.name[locale]}</h1>
+        <p>
           {locale === 'ru'
-            ? `Каталог товаров категории «${currentCategory.name[locale]}»`
-            : `Products in category “${currentCategory.name[locale]}”`}
+            ? `${currentCategory.itemCount} товаров с официальной гарантией`
+            : `${currentCategory.itemCount} products with official warranty`}
         </p>
-      </div>
+      </header>
 
-      <Suspense fallback={<div style={{ padding: '2rem', color: 'var(--text-muted)' }}>Загрузка товаров...</div>}>
+      <Suspense fallback={<CatalogSkeleton />}>
         <CatalogView
           products={products}
           categories={categories}

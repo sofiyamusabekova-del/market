@@ -1,0 +1,33 @@
+.morph {
+  position: relative;
+  display: inline-grid;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Threshold only while melting: at rest the word keeps smooth anti-aliased edges */
+.melting {
+  filter: url(#hero-melt);
+}
+
+.sizer,
+.word {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+
+.sizer {
+  visibility: hidden;
+}
+
+.word {
+  will-change: filter, opacity;
+}
+
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}

@@ -4,69 +4,80 @@
   justify-content: center;
   gap: 0.5rem;
   font-weight: 500;
-  border-radius: var(--radius-md);
-  transition: all var(--transition-fast);
+  letter-spacing: -0.005em;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  transition: background-color var(--transition-fast), color var(--transition-fast),
+    border-color var(--transition-fast), transform var(--transition-fast);
   white-space: nowrap;
-  outline: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.button:focus-visible {
-  box-shadow: 0 0 0 2px var(--border-focus);
+.button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
 /* Sizes */
 .sm {
-  padding: 0.4rem 0.75rem;
+  min-height: 36px;
+  padding: 0.4rem 0.95rem;
   font-size: 0.875rem;
 }
 
 .md {
-  padding: 0.65rem 1.25rem;
-  font-size: 0.95rem;
+  min-height: 44px;
+  padding: 0.65rem 1.4rem;
+  font-size: 0.9375rem;
 }
 
 .lg {
-  padding: 0.85rem 1.75rem;
-  font-size: 1.05rem;
+  min-height: 52px;
+  padding: 0.85rem 1.9rem;
+  font-size: 1rem;
 }
 
-/* Variants */
+/* Primary — near-black, turns accent on hover */
 .primary {
-  background: var(--accent-gradient);
+  background: var(--text-primary);
   color: #ffffff;
-  box-shadow: var(--shadow-glow);
 }
 
 .primary:hover:not(:disabled) {
-  opacity: 0.95;
-  transform: translateY(-1px);
+  background: var(--accent-hover);
+}
+
+/* Accent — the single loud call to action on a screen */
+.accent {
+  background: var(--accent-primary);
+  color: #ffffff;
+}
+
+.accent:hover:not(:disabled) {
+  background: var(--accent-hover);
 }
 
 .secondary {
-  background: var(--bg-elevated);
+  background: var(--bg-secondary);
   color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
 }
 
 .secondary:hover:not(:disabled) {
-  background: var(--bg-card-hover);
-  border-color: var(--border-focus);
+  background: #ebebee;
 }
 
 .outline {
   background: transparent;
   color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
+  border-color: var(--border-strong);
 }
 
 .outline:hover:not(:disabled) {
-  border-color: var(--text-accent);
-  color: var(--text-accent);
+  border-color: var(--text-primary);
 }
 
 .ghost {
@@ -76,7 +87,7 @@
 
 .ghost:hover:not(:disabled) {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--bg-secondary);
 }
 
 .fullWidth {

@@ -2,68 +2,66 @@
 
 import React from 'react';
 import { Button } from '@/components/ui/Button';
-import { Heart, SlidersHorizontal, ShoppingCart } from 'lucide-react';
+import { Heart, GitCompareArrows, ShoppingBag, Check } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { Locale } from '@/lib/i18n';
-import { mockProducts } from '@/mocks/products';
+import { Product } from '@/types';
 import styles from './ProductPage.module.css';
 
 interface ProductActionsProps {
-  slug: string;
+  product: Product;
   locale: Locale;
 }
 
-export const ProductActions: React.FC<ProductActionsProps> = ({ slug, locale }) => {
+export const ProductActions: React.FC<ProductActionsProps> = ({ product, locale }) => {
+  const ru = locale === 'ru';
   const { isFavorite, toggleFavorite, isInCompare, toggleCompare, addToCart } = useStore();
   const [added, setAdded] = React.useState(false);
-  const fav = isFavorite(slug);
-  const comp = isInCompare(slug);
+  const fav = isFavorite(product.slug);
+  const comp = isInCompare(product.slug);
+
+  React.useEffect(() => {
+    if (!added) return;
+    const id = window.setTimeout(() => setAdded(false), 2000);
+    return () => window.clearTimeout(id);
+  }, [added]);
 
   const handleAddToCart = () => {
-    const product = mockProducts.find((p) => p.slug === slug);
-    if (product) {
-      addToCart(product, 1);
-      setAdded(true);
-      setTimeout(() => setAdded(false), 2000);
-    }
+    addToCart(product, 1);
+    setAdded(true);
   };
 
   return (
     <div className={styles.actionGroup}>
-      <Button
-        variant="primary"
-        size="lg"
-        fullWidth
-        onClick={handleAddToCart}
-      >
-        <ShoppingCart size={20} />
+      <Button variant="accent" size="lg" fullWidth onClick={handleAddToCart} disabled={!product.inStock}>
+        {added ? <Check size={20} /> : <ShoppingBag size={20} />}
         <span>
-          {added
-            ? locale === 'ru'
-              ? 'Добавлено в корзину ✓'
-              : 'Added to Cart ✓'
-            : locale === 'ru'
-            ? 'Добавить в корзину'
-            : 'Add to Cart'}
+          {!product.inStock
+            ? ru ? 'Нет в наличии' : 'Out of stock'
+            : added
+            ? ru ? 'Добавлено в корзину' : 'Added to bag'
+            : ru ? 'Добавить в корзину' : 'Add to bag'}
         </span>
       </Button>
       <div className={styles.secondaryActions}>
-        <Button
-          variant={fav ? 'primary' : 'secondary'}
-          size="md"
-          onClick={() => toggleFavorite(slug)}
+        <button
+          type="button"
+          className={`${styles.ghostAction} ${fav ? styles.ghostActive : ''}`}
+          onClick={() => toggleFavorite(product.slug)}
+          aria-pressed={fav}
         >
-          <Heart size={18} fill={fav ? '#ffffff' : 'none'} />
-          <span>{fav ? (locale === 'ru' ? 'В избранном' : 'In Wishlist') : (locale === 'ru' ? 'В избранное' : 'To Favorites')}</span>
-        </Button>
-        <Button
-          variant={comp ? 'primary' : 'secondary'}
-          size="md"
-          onClick={() => toggleCompare(slug)}
+          <Heart size={18} fill={fav ? 'currentColor' : 'none'} />
+          <span>{fav ? (ru ? 'В избранном' : 'Saved') : (ru ? 'В избранное' : 'Save')}</span>
+        </button>
+        <button
+          type="button"
+          className={`${styles.ghostAction} ${comp ? styles.ghostActive : ''}`}
+          onClick={() => toggleCompare(product.slug)}
+          aria-pressed={comp}
         >
-          <SlidersHorizontal size={18} />
-          <span>{comp ? (locale === 'ru' ? 'В сравнении' : 'In Compare') : (locale === 'ru' ? 'Сравнить' : 'Compare')}</span>
-        </Button>
+          <GitCompareArrows size={18} />
+          <span>{comp ? (ru ? 'В сравнении' : 'Comparing') : (ru ? 'Сравнить' : 'Compare')}</span>
+        </button>
       </div>
     </div>
   );

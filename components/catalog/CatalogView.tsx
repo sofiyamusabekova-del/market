@@ -51,12 +51,15 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
     } else {
       params.delete(key);
     }
-    router.push(`${pathname}?${params.toString()}`);
+    const qs = params.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
 
   const clearAllFilters = () => {
-    router.push(pathname);
+    router.push(pathname, { scroll: false });
   };
+
+  const [filtersOpen, setFiltersOpen] = React.useState(false);
 
   // Filter products
   const filteredProducts = React.useMemo(() => {
@@ -103,6 +106,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   }, [filteredProducts, sortBy]);
 
   const hasActiveFilters = Boolean(searchQuery || selectedBrand || priceMin || priceMax);
+  const activeFilterCount = [selectedBrand, priceMin || priceMax].filter(Boolean).length;
 
   return (
     <div className={styles.container}>
@@ -120,20 +124,38 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                 : 'Filter by model or keyword...'
             }
             className={styles.searchInput}
+            aria-label={locale === 'ru' ? 'Поиск в каталоге' : 'Search the catalog'}
           />
           {searchQuery && (
-            <button onClick={() => updateQuery('q', '')} className={styles.clearSearchBtn}>
+            <button
+              type="button"
+              onClick={() => updateQuery('q', '')}
+              className={styles.clearSearchBtn}
+              aria-label={locale === 'ru' ? 'Очистить поиск' : 'Clear search'}
+            >
               <X size={16} />
             </button>
           )}
         </div>
 
+        <button
+          type="button"
+          className={styles.filterToggle}
+          onClick={() => setFiltersOpen((v) => !v)}
+          aria-expanded={filtersOpen}
+        >
+          <Filter size={16} />
+          {locale === 'ru' ? 'Фильтры' : 'Filters'}
+          {activeFilterCount > 0 && <span className={styles.filterToggleCount}>{activeFilterCount}</span>}
+        </button>
+
         <div className={styles.sortBox}>
-          <SlidersHorizontal size={16} />
+          <SlidersHorizontal size={16} aria-hidden="true" />
           <select
             value={sortBy}
             onChange={(e) => updateQuery('sort', e.target.value)}
             className={styles.sortSelect}
+            aria-label={locale === 'ru' ? 'Сортировка' : 'Sort by'}
           >
             <option value="popular">
               {locale === 'ru' ? 'Сначала популярные' : 'Most Popular'}
@@ -153,7 +175,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
 
       <div className={styles.mainLayout}>
         {/* Sidebar Filters */}
-        <aside className={styles.sidebar}>
+        <aside className={`${styles.sidebar} ${filtersOpen ? styles.sidebarOpen : ''}`}>
           <div className={styles.sidebarHeader}>
             <div className={styles.sidebarTitle}>
               <Filter size={18} />

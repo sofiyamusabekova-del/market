@@ -12,7 +12,7 @@ export default async function ContactsPage({ params }: ContactsPageProps) {
   const locale: Locale = resolvedParams.locale === 'en' ? 'en' : 'ru';
 
   return (
-    <div className="container" style={{ paddingTop: '2.5rem', paddingBottom: '4rem' }}>
+    <div className="container" style={{ paddingBottom: 'var(--section-y)' }}>
       <h1 className={styles.title}>
         {locale === 'ru' ? 'Контакты и адреса' : 'Contacts & Showrooms'}
       </h1>

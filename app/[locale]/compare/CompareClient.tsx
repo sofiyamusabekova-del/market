@@ -1,130 +1,141 @@
 'use client';
 
 import React from 'react';
-import { Locale } from '@/lib/i18n';
-import styles from './compare.module.css';
 import Link from 'next/link';
-import { SlidersHorizontal, ArrowLeft, Trash2, X } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
+import { GitCompareArrows, X, Star } from 'lucide-react';
+import { Locale } from '@/lib/i18n';
+import { Category, Product } from '@/types';
 import { Price } from '@/components/ui/Price';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { useStore } from '@/lib/store';
-import { mockProducts } from '@/mocks/products';
+import styles from './compare.module.css';
 
-export default function CompareClient({ locale }: { locale: Locale }) {
-  const { compareList, toggleCompare, clearCompare } = useStore();
+interface CompareClientProps {
+  locale: Locale;
+  products: Product[];
+  categories: Category[];
+}
 
-  const comparedProducts = mockProducts.filter((p) => compareList.includes(p.slug));
+export default function CompareClient({ locale, products, categories }: CompareClientProps) {
+  const ru = locale === 'ru';
+  const { compareList, toggleCompare, clearCompare, addToCart, mounted } = useStore();
+  const [onlyDiff, setOnlyDiff] = React.useState(false);
 
-  // Collect all unique attribute names across compared products
-  const attributeNames = React.useMemo(() => {
-    const map = new Map<string, { ru: string; en: string }>();
-    comparedProducts.forEach((p) => {
-      p.attributes.forEach((attr) => {
-        if (!map.has(attr.name.ru)) {
-          map.set(attr.name.ru, { ru: attr.name.ru, en: attr.name.en });
-        }
-      });
-    });
-    return Array.from(map.values());
-  }, [comparedProducts]);
+  const compared = React.useMemo(
+    () => products.filter((p) => compareList.includes(p.slug)),
+    [products, compareList]
+  );
+
+  const rows = React.useMemo(() => {
+    const names = new Map<string, { ru: string; en: string }>();
+    compared.forEach((p) => p.attributes.forEach((a) => !names.has(a.name.ru) && names.set(a.name.ru, a.name)));
+    return Array.from(names.values()).map((name) => ({
+      name,
+      values: compared.map((p) => p.attributes.find((a) => a.name.ru === name.ru)?.value[locale] ?? '—'),
+    }));
+  }, [compared, locale]);
+
+  const visibleRows = onlyDiff ? rows.filter((r) => new Set(r.values).size > 1) : rows;
+  const categoryName = (slug: string) => categories.find((c) => c.slug === slug)?.name[locale] ?? slug;
 
   return (
-    <div className="container" style={{ paddingTop: '2.5rem', paddingBottom: '4rem' }}>
-      <div className={styles.headerRow}>
+    <div className="container" style={{ paddingBottom: 'var(--section-y)' }}>
+      <header className={`page-title ${styles.head}`}>
         <div>
-          <h1>{locale === 'ru' ? 'Сравнение товаров' : 'Product Comparison'}</h1>
-          <p style={{ color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
-            {locale === 'ru'
-              ? `Выбрано товаров для сравнения: ${comparedProducts.length} (максимум 4)`
-              : `Selected items to compare: ${comparedProducts.length} (up to 4)`}
-          </p>
+          <span className="eyebrow">{ru ? 'До 4 товаров' : 'Up to 4 items'}</span>
+          <h1 style={{ marginTop: '0.5rem' }}>{ru ? 'Сравнение' : 'Compare'}</h1>
         </div>
-
-        {comparedProducts.length > 0 && (
-          <Button variant="outline" size="sm" onClick={clearCompare}>
-            <Trash2 size={16} />
-            <span>{locale === 'ru' ? 'Очистить список' : 'Clear all'}</span>
-          </Button>
+        {mounted && compared.length > 0 && (
+          <div className={styles.tools}>
+            {compared.length > 1 && (
+              <label className={styles.toggle}>
+                <input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} />
+                <span className={styles.switch} aria-hidden="true" />
+                {ru ? 'Только различия' : 'Differences only'}
+              </label>
+            )}
+            <button type="button" className={styles.clear} onClick={clearCompare}>
+              {ru ? 'Очистить' : 'Clear all'}
+            </button>
+          </div>
         )}
-      </div>
+      </header>
 
-      {comparedProducts.length === 0 ? (
-        <div className={styles.emptyCard}>
-          <SlidersHorizontal size={56} className={styles.emptyIcon} />
-          <h2>{locale === 'ru' ? 'Нет товаров для сравнения' : 'No items to compare'}</h2>
-          <p>
-            {locale === 'ru'
-              ? 'Нажимайте на иконку весов/сравнения на карточках любых товаров в каталоге, чтобы сравнить характеристики.'
-              : 'Click the compare icon on any product in the catalog to inspect their specifications side by side.'}
-          </p>
-          <Link href={`/${locale}/catalog`}>
-            <Button variant="primary" size="md">
-              <ArrowLeft size={16} />
-              <span>{locale === 'ru' ? 'Перейти в каталог' : 'Browse Catalog'}</span>
-            </Button>
-          </Link>
-        </div>
+      {!mounted ? (
+        <div className="skeleton" style={{ height: 420, borderRadius: 28 }} />
+      ) : compared.length === 0 ? (
+        <EmptyState
+          icon={<GitCompareArrows size={26} strokeWidth={1.5} />}
+          title={ru ? 'Нечего сравнивать' : 'Nothing to compare yet'}
+          text={
+            ru
+              ? 'Нажмите на иконку сравнения на карточке товара — характеристики появятся здесь бок о бок.'
+              : 'Use the compare icon on a product card to see specs side by side.'
+          }
+          actionHref={`/${locale}/catalog`}
+          actionLabel={ru ? 'Перейти в каталог' : 'Browse catalog'}
+        />
       ) : (
-        <div className={styles.tableWrapper}>
-          <table className={styles.compareTable}>
+        <div className={styles.scroller}>
+          <table className={styles.table} style={{ ['--cols' as string]: compared.length }}>
             <thead>
               <tr>
-                <th className={styles.paramColumn}>
-                  {locale === 'ru' ? 'Параметры' : 'Parameters'}
+                <th className={styles.corner} scope="col">
+                  <span className="sr-only">{ru ? 'Параметр' : 'Spec'}</span>
                 </th>
-                {comparedProducts.map((p) => (
-                  <th key={p.id} className={styles.productHeaderCell}>
+                {compared.map((p) => (
+                  <th key={p.id} scope="col" className={styles.productCell}>
                     <button
+                      type="button"
                       onClick={() => toggleCompare(p.slug)}
-                      className={styles.removeBtn}
-                      title={locale === 'ru' ? 'Удалить из сравнения' : 'Remove from compare'}
+                      className={styles.remove}
+                      aria-label={`${ru ? 'Убрать из сравнения' : 'Remove'}: ${p.title[locale]}`}
                     >
-                      <X size={16} />
+                      <X size={15} />
                     </button>
-                    <Link href={`/${locale}/product/${p.slug}`}>
-                      <img src={p.images[0]} alt="" className={styles.productImg} />
-                      <h4 className={styles.productTitle}>{p.title[locale]}</h4>
+                    <Link href={`/${locale}/product/${p.slug}`} className={styles.productLink}>
+                      <span className={styles.thumb}>
+                        <img src={p.images[0]} alt="" loading="lazy" />
+                      </span>
+                      <span className={styles.productTitle}>{p.title[locale]}</span>
                     </Link>
-                    <div style={{ marginTop: '0.5rem' }}>
-                      <Price amount={p.price} oldAmount={p.oldPrice} locale={locale} size="sm" />
-                    </div>
+                    <Price amount={p.price} oldAmount={p.oldPrice} locale={locale} size="sm" />
+                    <button
+                      type="button"
+                      className={styles.buy}
+                      onClick={() => addToCart(p, 1)}
+                      disabled={!p.inStock}
+                    >
+                      {p.inStock ? (ru ? 'В корзину' : 'Add to bag') : ru ? 'Нет в наличии' : 'Out of stock'}
+                    </button>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {/* Category row */}
               <tr>
-                <td className={styles.paramLabel}>{locale === 'ru' ? 'Категория' : 'Category'}</td>
-                {comparedProducts.map((p) => (
-                  <td key={p.id} className={styles.paramValue}>
-                    {p.categorySlug}
+                <th scope="row">{ru ? 'Категория' : 'Category'}</th>
+                {compared.map((p) => (
+                  <td key={p.id}>{categoryName(p.categorySlug)}</td>
+                ))}
+              </tr>
+              <tr>
+                <th scope="row">{ru ? 'Рейтинг' : 'Rating'}</th>
+                {compared.map((p) => (
+                  <td key={p.id}>
+                    <span className={styles.rating}>
+                      <Star size={13} fill="currentColor" /> {p.rating.toFixed(1)}
+                    </span>{' '}
+                    <span className={styles.muted}>· {p.reviewCount}</span>
                   </td>
                 ))}
               </tr>
-
-              {/* Rating row */}
-              <tr>
-                <td className={styles.paramLabel}>{locale === 'ru' ? 'Рейтинг' : 'Rating'}</td>
-                {comparedProducts.map((p) => (
-                  <td key={p.id} className={styles.paramValue}>
-                    ★ {p.rating} ({p.reviewCount})
-                  </td>
-                ))}
-              </tr>
-
-              {/* Dynamic specs rows */}
-              {attributeNames.map((attr, idx) => (
-                <tr key={idx}>
-                  <td className={styles.paramLabel}>{attr[locale]}</td>
-                  {comparedProducts.map((p) => {
-                    const match = p.attributes.find((a) => a.name.ru === attr.ru);
-                    return (
-                      <td key={p.id} className={styles.paramValue}>
-                        {match ? match.value[locale] : '—'}
-                      </td>
-                    );
-                  })}
+              {visibleRows.map((row) => (
+                <tr key={row.name.ru}>
+                  <th scope="row">{row.name[locale]}</th>
+                  {row.values.map((v, i) => (
+                    <td key={compared[i].id}>{v}</td>
+                  ))}
                 </tr>
               ))}
             </tbody>

@@ -55,7 +55,7 @@ export default async function TermsPage({ params }: TermsPageProps) {
   const locale: Locale = resolvedParams.locale === 'en' ? 'en' : 'ru';
 
   return (
-    <div className="container" style={{ paddingTop: '2.5rem', paddingBottom: '4rem' }}>
+    <div className="container" style={{ paddingBottom: 'var(--section-y)' }}>
       <h1 className={styles.title}>{locale === 'ru' ? 'Условия продажи' : 'Terms of Sale'}</h1>
 
       <div className={styles.infoGrid}>

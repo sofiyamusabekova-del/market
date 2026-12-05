@@ -13,33 +13,13 @@ export const AdminGate: React.FC<{ locale: Locale }> = ({ locale }) => {
   const signedIn = status === 'authenticated';
 
   return (
-    <div className={`container ${styles.adminContainer}`} style={{ maxWidth: '440px', margin: '4rem auto' }}>
-      <div
-        style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--radius-xl)',
-          padding: '2.5rem',
-          textAlign: 'center',
-        }}
-      >
-        <div
-          style={{
-            width: '56px',
-            height: '56px',
-            borderRadius: '50%',
-            background: 'rgba(6, 182, 212, 0.1)',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--accent-cyan)',
-            marginBottom: '1.25rem',
-          }}
-        >
-          <Lock size={28} />
-        </div>
-        <h1 style={{ marginBottom: '0.5rem', fontSize: '1.5rem' }}>VOLT ADMIN</h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '2rem' }}>
+    <div className="container">
+      <div className={styles.gate}>
+        <span className={styles.gateIcon}>
+          <Lock size={24} strokeWidth={1.75} />
+        </span>
+        <h1>{ru ? 'Панель управления' : 'Admin dashboard'}</h1>
+        <p>
           {signedIn
             ? ru
               ? 'У вашей учётной записи нет прав администратора.'

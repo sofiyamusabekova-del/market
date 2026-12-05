@@ -1,47 +1,44 @@
 'use client';
 
 import React from 'react';
+import { Heart } from 'lucide-react';
 import { Locale } from '@/lib/i18n';
-import styles from './favorites.module.css';
-import Link from 'next/link';
-import { Heart, ArrowLeft } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
+import { Product } from '@/types';
 import { ProductCard } from '@/components/ui/ProductCard';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { CatalogSkeleton } from '@/components/catalog/CatalogSkeleton';
 import { useStore } from '@/lib/store';
-import { mockProducts } from '@/mocks/products';
+import styles from './favorites.module.css';
 
-export default function FavoritesClient({ locale }: { locale: Locale }) {
-  const { favorites } = useStore();
-
-  const favoriteProducts = mockProducts.filter((p) => favorites.includes(p.slug));
+export default function FavoritesClient({ locale, products }: { locale: Locale; products: Product[] }) {
+  const ru = locale === 'ru';
+  const { favorites, mounted } = useStore();
+  const favoriteProducts = products.filter((p) => favorites.includes(p.slug));
 
   return (
-    <div className="container" style={{ paddingTop: '2.5rem', paddingBottom: '4rem' }}>
-      <div style={{ marginBottom: '2rem' }}>
-        <h1>{locale === 'ru' ? 'Избранные товары' : 'Wishlist & Favorites'}</h1>
-        <p style={{ color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
-          {locale === 'ru'
-            ? `Сохранено товаров: ${favoriteProducts.length}`
-            : `Saved items: ${favoriteProducts.length}`}
-        </p>
-      </div>
+    <div className="container" style={{ paddingBottom: 'var(--section-y)' }}>
+      <header className="page-title">
+        <span className="eyebrow">{ru ? 'Сохранённое' : 'Saved'}</span>
+        <h1 style={{ marginTop: '0.5rem' }}>{ru ? 'Избранное' : 'Favorites'}</h1>
+        {mounted && favoriteProducts.length > 0 && (
+          <p>{ru ? `${favoriteProducts.length} товаров` : `${favoriteProducts.length} items`}</p>
+        )}
+      </header>
 
-      {favoriteProducts.length === 0 ? (
-        <div className={styles.emptyCard}>
-          <Heart size={56} className={styles.emptyIcon} />
-          <h2>{locale === 'ru' ? 'В избранном пока пусто' : 'Your wishlist is empty'}</h2>
-          <p>
-            {locale === 'ru'
-              ? 'Нажимайте на иконку сердечка на карточках товаров, чтобы быстро вернуться к ним позже.'
-              : 'Click the heart icon on any product card to save it for later.'}
-          </p>
-          <Link href={`/${locale}/catalog`}>
-            <Button variant="primary" size="md">
-              <ArrowLeft size={16} />
-              <span>{locale === 'ru' ? 'Перейти в каталог' : 'Browse Catalog'}</span>
-            </Button>
-          </Link>
-        </div>
+      {!mounted ? (
+        <CatalogSkeleton />
+      ) : favoriteProducts.length === 0 ? (
+        <EmptyState
+          icon={<Heart size={26} strokeWidth={1.5} />}
+          title={ru ? 'В избранном пока пусто' : 'No favorites yet'}
+          text={
+            ru
+              ? 'Нажмите на сердечко на карточке товара, чтобы вернуться к нему позже.'
+              : 'Tap the heart on any product to save it for later.'
+          }
+          actionHref={`/${locale}/catalog`}
+          actionLabel={ru ? 'Перейти в каталог' : 'Browse catalog'}
+        />
       ) : (
         <div className={styles.productsGrid}>
           {favoriteProducts.map((p) => (

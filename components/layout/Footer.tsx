@@ -1,103 +1,71 @@
 import React from 'react';
-import styles from './Footer.module.css';
 import Link from 'next/link';
+import styles from './Footer.module.css';
 import { Locale } from '@/lib/i18n';
+import { Category } from '@/types';
 import ruMsg from '@/messages/ru.json';
 import enMsg from '@/messages/en.json';
-import { ShieldCheck, Truck, RefreshCw, Headphones } from 'lucide-react';
 
 interface FooterProps {
   locale: Locale;
+  categories: Category[];
 }
 
-export const Footer: React.FC<FooterProps> = ({ locale }) => {
+export const Footer: React.FC<FooterProps> = ({ locale, categories }) => {
   const t = locale === 'ru' ? ruMsg.footer : enMsg.footer;
+  const ru = locale === 'ru';
 
   return (
     <footer className={styles.footer}>
-      {/* Value props banner */}
-      <div className={styles.perks}>
-        <div className={`container ${styles.perksGrid}`}>
-          <div className={styles.perkItem}>
-            <ShieldCheck className={styles.perkIcon} size={24} />
-            <div>
-              <h4 className={styles.perkTitle}>
-                {locale === 'ru' ? 'Официальная гарантия' : 'Official Warranty'}
-              </h4>
-              <p className={styles.perkDesc}>
-                {locale === 'ru' ? 'Сертифицированная техника' : 'Certified devices'}
-              </p>
-            </div>
-          </div>
-
-          <div className={styles.perkItem}>
-            <Truck className={styles.perkIcon} size={24} />
-            <div>
-              <h4 className={styles.perkTitle}>
-                {locale === 'ru' ? 'Быстрая доставка' : 'Express Delivery'}
-              </h4>
-              <p className={styles.perkDesc}>
-                {locale === 'ru' ? 'По Ташкенту и регионам' : 'Tashkent and all regions'}
-              </p>
-            </div>
-          </div>
-
-          <div className={styles.perkItem}>
-            <RefreshCw className={styles.perkIcon} size={24} />
-            <div>
-              <h4 className={styles.perkTitle}>
-                {locale === 'ru' ? 'Обмен и возврат' : 'Returns & Exchange'}
-              </h4>
-              <p className={styles.perkDesc}>
-                {locale === 'ru' ? '14 дней на проверку' : '14 days hassle-free'}
-              </p>
-            </div>
-          </div>
-
-          <div className={styles.perkItem}>
-            <Headphones className={styles.perkIcon} size={24} />
-            <div>
-              <h4 className={styles.perkTitle}>
-                {locale === 'ru' ? 'Поддержка 24/7' : '24/7 Support'}
-              </h4>
-              <p className={styles.perkDesc}>
-                {locale === 'ru' ? 'Консультации специалистов' : 'Expert assistance'}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className={`container ${styles.footerMain}`}>
-        <div className={styles.footerCol}>
-          <div className={styles.footerLogo}>
+      <div className={`container ${styles.main}`}>
+        <div className={styles.brand}>
+          <Link href={`/${locale}`} className={styles.logo}>
             <span>VOLT</span>STORE
-          </div>
-          <p className={styles.footerTagline}>{t.tagline}</p>
+          </Link>
+          <p className={styles.tagline}>{t.tagline}</p>
         </div>
 
-        <div className={styles.footerCol}>
-          <h4 className={styles.footerColTitle}>{t.buyerGuide}</h4>
-          <ul className={styles.linkList}>
-            <li><Link href={`/${locale}/about`}>{t.about || (locale === 'ru' ? 'О нас' : 'About Us')}</Link></li>
+        <nav className={styles.col} aria-label={ru ? 'Каталог' : 'Catalog'}>
+          <h4 className={styles.colTitle}>{ru ? 'Каталог' : 'Catalog'}</h4>
+          <ul>
+            {categories.map((c) => (
+              <li key={c.id}>
+                <Link href={`/${locale}/catalog/${c.slug}`}>{c.name[locale]}</Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <nav className={styles.col} aria-label={t.buyerGuide}>
+          <h4 className={styles.colTitle}>{t.buyerGuide}</h4>
+          <ul>
+            <li><Link href={`/${locale}/about`}>{t.about}</Link></li>
             <li><Link href={`/${locale}/delivery`}>{t.delivery}</Link></li>
             <li><Link href={`/${locale}/warranty`}>{t.warranty}</Link></li>
-            <li><Link href={`/${locale}/contacts`}>{t.contacts}</Link></li>
             <li><Link href={`/${locale}/privacy`}>{t.privacy}</Link></li>
-            <li><Link href={`/${locale}/terms`}>{locale === 'ru' ? 'Условия продажи' : 'Terms of Sale'}</Link></li>
+            <li><Link href={`/${locale}/terms`}>{ru ? 'Условия продажи' : 'Terms of Sale'}</Link></li>
+          </ul>
+        </nav>
+
+        <div className={styles.col}>
+          <h4 className={styles.colTitle}>{ru ? 'Контакты' : 'Contacts'}</h4>
+          <ul>
+            <li><a href="tel:+998712000000" className={styles.strong}>+998 (71) 200-00-00</a></li>
+            <li><a href="mailto:support@voltstore.uz">support@voltstore.uz</a></li>
+            <li className={styles.muted}>
+              {ru ? 'Ташкент, ул. Амира Темура, 107Б' : 'Tashkent, 107B Amir Temur St.'}
+            </li>
+            <li className={styles.muted}>{ru ? 'Ежедневно 10:00–22:00' : 'Daily 10:00–22:00'}</li>
+            <li><Link href={`/${locale}/contacts`}>{ru ? 'Все контакты →' : 'All contacts →'}</Link></li>
           </ul>
         </div>
       </div>
 
-      <div className={styles.copyrightBar}>
-        <div className={`container ${styles.copyrightInner}`}>
-          <span>© {new Date().getFullYear()} VoltStore. {t.rights}</span>
-          <span className={styles.disclaimer}>
-            {locale === 'ru'
-              ? 'Цены и наличие синхронизируются на сервере.'
-              : 'Prices and availability synchronized by server.'}
-          </span>
-        </div>
+      <div className={`container ${styles.bottom}`}>
+        <span>© {new Date().getFullYear()} VoltStore. {t.rights}</span>
+        <span className={styles.muted}>
+          {ru ? 'Цены указаны в сумах и обновляются на сервере.' : 'Prices in UZS, synchronised by the server.'}
+        </span>
       </div>
     </footer>
   );

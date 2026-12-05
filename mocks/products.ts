@@ -64,7 +64,6 @@ export const mockProducts: Product[] = [
     reviewCount: 38,
     categorySlug: 'smartphones',
     images: [
-      'https://images.unsplash.com/photo-1695048133142-1a20484d2569?auto=format&fit=crop&w=800&q=80',
       'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=800&q=80',
     ],
     inStock: true,

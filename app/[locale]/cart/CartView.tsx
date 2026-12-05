@@ -4,9 +4,9 @@ import React from 'react';
 import { Locale } from '@/lib/i18n';
 import styles from './cart.module.css';
 import Link from 'next/link';
-import { ShoppingBag, ArrowLeft, ArrowRight, Trash2, Plus, Minus, ShieldCheck } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
+import { ShoppingBag, ArrowRight, Plus, Minus, ShieldCheck, X } from 'lucide-react';
 import { Price } from '@/components/ui/Price';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { useStore } from '@/lib/store';
 import { useTelegram } from '@/lib/telegram-context';
 import { useRouter } from 'next/navigation';
@@ -17,8 +17,9 @@ interface CartViewProps {
 
 export const CartView: React.FC<CartViewProps> = ({ locale }) => {
   const router = useRouter();
-  const { cart, removeFromCart, updateCartQuantity, clearCart, totalAmount, subtotal, discountTotal } = useStore();
+  const { cart, removeFromCart, updateCartQuantity, clearCart, totalAmount, subtotal, discountTotal, mounted } = useStore();
   const { isTelegram, mainButton, backButton, hapticFeedback } = useTelegram();
+  const ru = locale === 'ru';
 
   React.useEffect(() => {
     if (!isTelegram) return;
@@ -58,147 +59,147 @@ export const CartView: React.FC<CartViewProps> = ({ locale }) => {
     }
   }, [isTelegram, cart, totalAmount, locale, mainButton, backButton, hapticFeedback, router]);
 
-  if (cart.length === 0) {
+  // Cart lives in localStorage: wait for it instead of flashing the empty state
+  if (!mounted) {
     return (
       <div className={`container ${styles.cartContainer}`}>
-        <div className={styles.emptyCard}>
-          <ShoppingBag size={64} className={styles.emptyIcon} />
-          <h2>{locale === 'ru' ? 'Ваша корзина пуста' : 'Your cart is empty'}</h2>
-          <p>
-            {locale === 'ru'
-              ? 'Выберите интересующие товары в каталоге, чтобы оформить заказ с быстрой доставкой.'
-              : 'Explore our catalog to add items to your shopping cart with fast express delivery.'}
-          </p>
-          <Link href={`/${locale}/catalog`}>
-            <Button variant="primary" size="md">
-              <ArrowLeft size={16} />
-              <span>{locale === 'ru' ? 'Перейти в каталог' : 'Browse Catalog'}</span>
-            </Button>
-          </Link>
+        <div className="skeleton" style={{ height: 56, width: 280, marginBottom: 32 }} />
+        <div className={styles.cartLayout}>
+          <div className="skeleton" style={{ height: 320, borderRadius: 28 }} />
+          <div className="skeleton" style={{ height: 360, borderRadius: 28 }} />
         </div>
       </div>
     );
   }
 
+  if (cart.length === 0) {
+    return (
+      <div className={`container ${styles.cartContainer}`}>
+        <EmptyState
+          icon={<ShoppingBag size={26} strokeWidth={1.5} />}
+          title={ru ? 'В корзине пока пусто' : 'Your bag is empty'}
+          text={
+            ru
+              ? 'Добавьте товары из каталога — доставим по Ташкенту в день заказа.'
+              : 'Add products from the catalog — same-day delivery in Tashkent.'
+          }
+          actionHref={`/${locale}/catalog`}
+          actionLabel={ru ? 'Перейти в каталог' : 'Browse catalog'}
+        />
+      </div>
+    );
+  }
+
+  const itemCount = cart.reduce((c, i) => c + i.quantity, 0);
+
   return (
     <div className={`container ${styles.cartContainer}`}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-        <h1 className={styles.cartHeading}>
-          {locale === 'ru' ? 'Корзина товаров' : 'Shopping Cart'} ({cart.reduce((c, i) => c + i.quantity, 0)})
-        </h1>
-        <Button variant="ghost" size="sm" onClick={clearCart}>
-          <Trash2 size={16} />
-          <span>{locale === 'ru' ? 'Очистить корзину' : 'Clear Cart'}</span>
-        </Button>
-      </div>
+      <header className={styles.cartHead}>
+        <div>
+          <span className="eyebrow">{ru ? `${itemCount} товаров` : `${itemCount} items`}</span>
+          <h1 className={styles.cartHeading}>{ru ? 'Корзина' : 'Your bag'}</h1>
+        </div>
+        <button type="button" className={styles.clearBtn} onClick={clearCart}>
+          {ru ? 'Очистить корзину' : 'Clear bag'}
+        </button>
+      </header>
 
       <div className={styles.cartLayout}>
-        {/* Cart items list */}
-        <div className={styles.itemsList}>
+        <ul className={styles.itemsList}>
           {cart.map((item) => {
             const title = item.product.title[locale] || item.product.title.ru;
+            const href = `/${locale}/product/${item.product.slug}`;
             return (
-              <div key={item.product.id} className={styles.cartItem}>
-                <div className={styles.itemImageWrapper}>
-                  <img
-                    src={item.product.images[0] || 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=600&q=80'}
-                    alt={title}
-                    className={styles.itemImage}
-                  />
-                </div>
+              <li key={item.product.id} className={styles.cartItem}>
+                <Link href={href} className={styles.itemImageWrapper} tabIndex={-1} aria-hidden="true">
+                  <img src={item.product.images[0]} alt="" className={styles.itemImage} />
+                </Link>
 
                 <div className={styles.itemDetails}>
-                  <Link href={`/${locale}/product/${item.product.slug}`} className={styles.itemTitle}>
+                  <Link href={href} className={styles.itemTitle}>
                     {title}
                   </Link>
                   <span className={styles.itemPriceUnit}>
                     <Price amount={item.product.price} locale={locale} size="sm" />
+                    {ru ? ' за шт.' : ' each'}
                   </span>
-                </div>
 
-                <div className={styles.itemActions}>
                   <div className={styles.quantityControls}>
                     <button
+                      type="button"
                       className={styles.qtyBtn}
                       onClick={() => updateCartQuantity(item.product.id, item.quantity - 1)}
-                      title={locale === 'ru' ? 'Уменьшить' : 'Decrease'}
-                      aria-label="Decrease quantity"
+                      aria-label={ru ? 'Уменьшить количество' : 'Decrease quantity'}
                     >
                       <Minus size={14} />
                     </button>
-                    <span className={styles.qtyCount}>{item.quantity}</span>
+                    <span className={styles.qtyCount} aria-live="polite">
+                      {item.quantity}
+                    </span>
                     <button
+                      type="button"
                       className={styles.qtyBtn}
                       onClick={() => updateCartQuantity(item.product.id, item.quantity + 1)}
-                      title={locale === 'ru' ? 'Увеличить' : 'Increase'}
-                      aria-label="Increase quantity"
+                      aria-label={ru ? 'Увеличить количество' : 'Increase quantity'}
                     >
                       <Plus size={14} />
                     </button>
                   </div>
+                </div>
 
+                <div className={styles.itemActions}>
                   <button
+                    type="button"
                     className={styles.removeBtn}
                     onClick={() => removeFromCart(item.product.id)}
-                    title={locale === 'ru' ? 'Удалить из корзины' : 'Remove item'}
+                    aria-label={`${ru ? 'Удалить' : 'Remove'}: ${title}`}
                   >
-                    <Trash2 size={14} />
-                    <span>{locale === 'ru' ? 'Удалить' : 'Remove'}</span>
+                    <X size={16} />
                   </button>
+                  <Price amount={item.product.price * item.quantity} locale={locale} size="md" />
                 </div>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
 
-        {/* Summary Card */}
-        <div className={styles.summaryCard}>
-          <h2 className={styles.summaryTitle}>
-            {locale === 'ru' ? 'Сумма заказа' : 'Order Summary'}
-          </h2>
+        <aside className={styles.summaryCard}>
+          <h2 className={styles.summaryTitle}>{ru ? 'Итого' : 'Summary'}</h2>
 
           <div className={styles.summaryRow}>
-            <span>{locale === 'ru' ? 'Промежуточный итог' : 'Subtotal'}</span>
+            <span>{ru ? 'Товары' : 'Subtotal'}</span>
             <Price amount={subtotal} locale={locale} size="sm" />
           </div>
 
           {discountTotal > 0 && (
             <div className={styles.summaryRow}>
-              <span>{locale === 'ru' ? 'Скидка по акциям' : 'Discount'}</span>
+              <span>{ru ? 'Скидка' : 'Discount'}</span>
               <span className={styles.discountValue}>
-                - <Price amount={discountTotal} locale={locale} size="sm" />
+                −<Price amount={discountTotal} locale={locale} size="sm" />
               </span>
             </div>
           )}
 
           <div className={styles.summaryRow}>
-            <span>{locale === 'ru' ? 'Доставка' : 'Delivery'}</span>
-            <span>{locale === 'ru' ? 'Рассчитывается далее' : 'Calculated next'}</span>
+            <span>{ru ? 'Доставка' : 'Delivery'}</span>
+            <span>{ru ? 'на следующем шаге' : 'next step'}</span>
           </div>
 
           <div className={styles.summaryTotalRow}>
-            <span className={styles.summaryTotalLabel}>
-              {locale === 'ru' ? 'К оплате:' : 'Total:'}
-            </span>
-            <span className={styles.summaryTotalValue}>
-              <Price amount={totalAmount} locale={locale} size="lg" />
-            </span>
+            <span className={styles.summaryTotalLabel}>{ru ? 'К оплате' : 'Total'}</span>
+            <Price amount={totalAmount} locale={locale} size="lg" />
           </div>
 
-          <Link href={`/${locale}/checkout`} style={{ width: '100%' }}>
-            <Button variant="primary" size="lg" fullWidth>
-              <span>{locale === 'ru' ? 'Перейти к оформлению' : 'Proceed to Checkout'}</span>
-              <ArrowRight size={18} />
-            </Button>
+          <Link href={`/${locale}/checkout`} className={styles.checkoutBtn}>
+            {ru ? 'Оформить заказ' : 'Checkout'}
+            <ArrowRight size={18} />
           </Link>
 
           <p className={styles.guaranteeNotice}>
-            <ShieldCheck size={16} style={{ verticalAlign: 'middle', marginRight: '6px', color: 'var(--accent-cyan)' }} />
-            {locale === 'ru'
-              ? 'Безопасное оформление заказа и официальная гарантия 1 год.'
-              : 'Secure checkout and 1 year official warranty.'}
+            <ShieldCheck size={16} strokeWidth={1.75} />
+            {ru ? 'Безопасная оплата и официальная гарантия 1 год' : 'Secure payment and 1-year official warranty'}
           </p>
-        </div>
+        </aside>
       </div>
     </div>
   );
