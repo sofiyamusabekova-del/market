@@ -2,9 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerOrder } from '@/lib/order-api';
 
 export async function POST(request: NextRequest) {
+  let body: unknown;
   try {
-    const body = await request.json();
-    const result = await createServerOrder(body);
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 });
+  }
+
+  try {
+    // Shape is checked field by field inside createServerOrder (validateInput)
+    const result = await createServerOrder(body as Parameters<typeof createServerOrder>[0]);
 
     if (!result.success) {
       return NextResponse.json({ success: false, error: result.error }, { status: 400 });

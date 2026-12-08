@@ -1,5 +1,5 @@
-'use client';
-
+// No 'use client': the button has no state, so it works in server and client components alike
+// (server pages use buttonClassName for links).
 import React from 'react';
 import styles from './Button.module.css';
 
@@ -40,6 +40,8 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, But
   children: React.ReactNode;
   /** Shows a spinner and blocks clicks (e.g. while an order is being sent). */
   loading?: boolean;
+  /** React 19 passes ref as a regular prop */
+  ref?: React.Ref<HTMLButtonElement>;
 }
 
 export const Button: React.FC<ButtonProps> = ({

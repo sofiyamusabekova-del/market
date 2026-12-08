@@ -68,11 +68,9 @@ export async function POST(request: NextRequest) {
         photoUrl: tgUser.photo_url,
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Telegram auth endpoint error:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Server error verifying Telegram user' },
-      { status: 500 }
-    );
+    // Generic message only: internal error text must not reach the client
+    return NextResponse.json({ success: false, error: 'Server error verifying Telegram user' }, { status: 500 });
   }
 }

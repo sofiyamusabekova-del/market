@@ -1,6 +1,20 @@
 .checkoutContainer {
-  padding-top: clamp(2rem, 5vw, 3.5rem);
+  padding-top: clamp(1.5rem, 4vw, 2.5rem);
   padding-bottom: var(--section-y);
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: var(--control-sm);
+  margin-bottom: 0.75rem;
+  font-size: 0.9375rem;
+  color: var(--text-secondary);
+}
+
+.backLink:hover {
+  color: var(--text-primary);
 }
 
 .checkoutHeading {
@@ -14,26 +28,28 @@
   align-items: start;
 }
 
-@media (max-width: 992px) {
-  .checkoutLayout {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* Form */
 .formSection {
   display: flex;
   flex-direction: column;
   gap: 2.75rem;
+  min-width: 0;
 }
 
 .sectionBlock {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
 }
 
 .sectionTitle {
+  padding: 0;
+  margin-bottom: 1.25rem;
+  font-family: var(--font-display);
   font-size: 1.375rem;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -62,17 +78,12 @@
   gap: 1rem;
 }
 
-@media (max-width: 640px) {
-  .formGrid {
-    grid-template-columns: 1fr;
-  }
-}
-
 .inputGroup,
 .inputGroupFull {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+  min-width: 0;
 }
 
 .inputGroupFull {
@@ -82,46 +93,64 @@
 .label {
   font-size: 0.875rem;
   font-weight: 500;
+  color: var(--text-primary);
+}
+
+.req {
+  color: var(--danger);
+}
+
+.optional {
+  font-weight: 400;
   color: var(--text-secondary);
 }
 
 .input,
 .textarea,
 .select {
-  min-height: 52px;
+  width: 100%;
+  min-height: var(--control-lg);
   background: var(--bg-secondary);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   padding: 0.85rem 1rem;
   font-size: 1rem;
+  color: var(--text-primary);
   outline: none;
   transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
 }
 
+.textarea {
+  resize: vertical;
+}
+
 .input::placeholder,
 .textarea::placeholder {
-  color: #a1a1a6;
+  color: var(--text-secondary);
+  opacity: 0.8;
 }
 
 .input:focus,
 .textarea:focus,
 .select:focus {
   background: #fff;
-  border-color: var(--text-primary);
-  box-shadow: 0 0 0 4px rgba(29, 29, 31, 0.06);
+  border-color: var(--border-focus, var(--text-primary));
+  box-shadow: 0 0 0 4px rgba(29, 29, 31, 0.08);
 }
 
-.input[aria-invalid='true'] {
+.input[aria-invalid='true'],
+.select[aria-invalid='true'] {
   border-color: var(--danger);
   background: #fff;
 }
 
 .errorText {
   font-size: 0.8125rem;
+  line-height: 1.4;
   color: var(--danger);
 }
 
-/* Option cards (delivery and payment) */
+/* Option cards (delivery and payment): real radio inputs inside labels */
 .optionsGrid {
   display: grid;
   grid-template-columns: 1fr;
@@ -129,12 +158,13 @@
 }
 
 .optionCard {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 1rem;
-  padding: 1.1rem 1.25rem;
-  border: 1px solid var(--border-subtle);
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   background: #fff;
   cursor: pointer;
@@ -142,7 +172,7 @@
 }
 
 .optionCard:hover {
-  border-color: var(--border-strong);
+  border-color: var(--border-hover);
 }
 
 .optionCardActive,
@@ -151,19 +181,24 @@
   box-shadow: inset 0 0 0 1px var(--text-primary);
 }
 
-.optionLeft {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  min-width: 0;
+.optionCard:has(.radioInput:focus-visible) {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.radioInput {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
 }
 
 .radioCircle {
-  flex-shrink: 0;
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  border: 1.5px solid var(--border-strong);
+  border: 1.5px solid var(--border-hover);
   display: grid;
   place-items: center;
 }
@@ -171,13 +206,14 @@
 .optionCardActive .radioCircle {
   border-color: var(--text-primary);
   background: var(--text-primary);
+  box-shadow: inset 0 0 0 5px var(--text-primary), inset 0 0 0 10px #fff;
 }
 
-.radioDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #fff;
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
 }
 
 .optionLabel {
@@ -187,14 +223,18 @@
 
 .optionDesc {
   font-size: 0.8125rem;
-  color: var(--text-muted);
-  margin-top: 0.15rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
 }
 
 .optionPrice {
   font-size: 0.9375rem;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.optionFree {
+  color: var(--success);
 }
 
 /* Summary */
@@ -207,45 +247,85 @@
   gap: 1rem;
   position: sticky;
   top: calc(var(--header-h) + 1.5rem);
+  min-width: 0;
 }
 
 .summaryTitle {
   font-size: 1.375rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.summaryCount {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  letter-spacing: 0;
 }
 
 .orderPreviewList {
+  list-style: none;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  max-height: 240px;
+  max-height: 260px;
   overflow-y: auto;
-  padding: 0.25rem 0.25rem 1rem 0;
+  padding: 0.4rem 0.25rem 1rem 0;
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .orderPreviewItem {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
   font-size: 0.875rem;
+}
+
+.previewThumb {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+
+.previewThumb img {
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.previewQty {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--text-primary);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.previewName {
+  color: var(--text-primary);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .orderPreviewItem > :last-child {
   white-space: nowrap;
-}
-
-.previewName {
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-.previewQty {
-  color: var(--text-muted);
-  margin-left: 0.35rem;
 }
 
 .summaryRow {
@@ -260,6 +340,14 @@
 .totalValue {
   white-space: nowrap;
   text-align: right;
+}
+
+.discountValue {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.15rem;
+  color: var(--success);
+  font-weight: 600;
 }
 
 .totalRow {
@@ -277,26 +365,65 @@
   font-weight: 600;
 }
 
-.totalValue {
-  font-family: var(--font-display);
-  font-size: 1.625rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+.checkboxRow {
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.checkboxRow input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  accent-color: var(--text-primary);
+  cursor: pointer;
+}
+
+.checkboxRow input[aria-invalid='true'] {
+  outline: 2px solid var(--danger);
+  outline-offset: 1px;
+}
+
+.checkboxRow label {
+  cursor: pointer;
+}
+
+.checkboxRow a,
+.errorSummary a {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.errorSummary {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  background: #fff;
+  border: 1px solid var(--danger);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--danger);
 }
 
 .testBanner {
-  background: var(--warning-soft);
-  border-radius: var(--radius-md);
-  padding: 0.85rem 1rem;
-  font-size: 0.8125rem;
-  color: var(--warning);
   display: flex;
-  gap: 0.6rem;
+  gap: 0.5rem;
   align-items: center;
+  font-size: 0.8125rem;
   line-height: 1.4;
+  color: var(--text-secondary);
 }
 
-/* Test payment modal */
+.testBanner svg {
+  flex-shrink: 0;
+  color: var(--warning);
+}
+
+/* Test payment dialog */
 .modalBackdrop {
   position: fixed;
   inset: 0;
@@ -308,46 +435,130 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  animation: fade 200ms var(--ease-out);
+  animation: fade var(--dur-fade) var(--ease-out);
 }
 
 .modalContent {
   background: #fff;
   border-radius: var(--radius-xl);
-  padding: 2rem;
+  padding: 1.75rem;
   width: 100%;
-  max-width: 460px;
+  max-width: 440px;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
   box-shadow: var(--shadow-pop);
-  animation: pop 320ms var(--ease-out);
+  animation: pop var(--dur-enter) var(--ease-out);
 }
 
 .modalHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 1rem;
+}
+
+.modalTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.25rem;
+}
+
+.modalClose {
+  width: var(--control-md);
+  height: var(--control-md);
+  margin: -0.5rem -0.5rem -0.5rem 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+}
+
+.modalClose:hover:not(:disabled) {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 .testCardPreview {
   background: linear-gradient(145deg, #3a3a3c 0%, #161617 100%);
   border-radius: var(--radius-lg);
-  padding: 1.5rem;
+  padding: 1.25rem 1.5rem;
   color: #fff;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
-  box-shadow: var(--shadow-card);
+  gap: 1.1rem;
+}
+
+.testCardTop,
+.testCardBottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  opacity: 0.85;
+}
+
+.testCardBottom span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.testCardNumber {
+  font-family: ui-monospace, monospace;
+  font-size: 1.2rem;
+  letter-spacing: 0.15em;
+}
+
+.modalText {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.modalAmount {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  color: var(--text-secondary);
 }
 
 @keyframes fade {
-  from { opacity: 0; }
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes pop {
   from {
     opacity: 0;
     transform: translateY(12px) scale(0.98);
+  }
+}
+
+@media (max-width: 992px) {
+  .checkoutLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .summaryBox {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .formGrid {
+    grid-template-columns: 1fr;
+  }
+  .summaryBox {
+    padding: 1.5rem;
+  }
+  .optionCard {
+    padding: 0.9rem 1rem;
+    gap: 0.85rem;
   }
 }

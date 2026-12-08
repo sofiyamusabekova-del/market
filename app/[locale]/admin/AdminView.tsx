@@ -55,7 +55,8 @@ export const AdminView: React.FC<AdminViewProps> = ({ locale, initialData }) => 
   const [newPrice, setNewPrice] = useState('');
   const [newStock, setNewStock] = useState('10');
   const [newCategory, setNewCategory] = useState(initialData.categories?.[0]?.slug ?? 'smartphones');
-  const [newImage, setNewImage] = useState('https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=800&q=80');
+  // No default photo: a stock iPhone shot would end up on whatever product is created
+  const [newImage, setNewImage] = useState('');
 
   useEffect(() => {
     if (!notice) return;
@@ -121,7 +122,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ locale, initialData }) => 
       stockCount: Number(newStock),
       inStock: Number(newStock) > 0,
       categorySlug: newCategory,
-      images: [newImage],
+      images: newImage.trim() ? [newImage.trim()] : [],
       attributes: [],
       description: { ru: 'Официальная сертифицированная продукция с гарантией.', en: 'Official certified products.' },
     };

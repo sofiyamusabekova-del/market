@@ -24,7 +24,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 900ms var(--ease-out);
+  transition: transform var(--dur-image) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -107,6 +107,8 @@
   flex-direction: column;
   flex: 1;
   padding: 1rem 0.25rem 0;
+  /* lets Price shrink on narrow cards */
+  container: card / inline-size;
 }
 
 .meta {
@@ -114,7 +116,7 @@
   align-items: center;
   gap: 0.3rem;
   font-size: 0.8125rem;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   margin-bottom: 0.35rem;
 }
 
@@ -129,6 +131,7 @@
 
 .titleLink {
   display: block;
+  padding-block: 0.125rem; /* a one-line title stays at least 24px tall */
 }
 
 .title {
@@ -192,4 +195,22 @@
   background: var(--bg-secondary);
   color: var(--text-muted);
   cursor: not-allowed;
+}
+
+/* Two-column phones (~150px cards): price + 42px button no longer fit on one line and the
+   button used to stick out past the screen edge. Move it onto the photo's bottom-right
+   corner (the photo is a square as wide as the card) and give the price the full row. */
+@container card (max-width: 200px) {
+  .addBtn {
+    position: absolute;
+    z-index: 3;
+    right: 0.6rem;
+    top: calc(100cqi + 0.5rem - 42px - 0.6rem);
+    /* White ring keeps the dark button visible on dark product photos */
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), var(--shadow-card);
+  }
+
+  .addBtn:disabled {
+    background: rgba(255, 255, 255, 0.92);
+  }
 }

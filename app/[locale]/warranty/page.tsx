@@ -1,10 +1,27 @@
 import React from 'react';
 import { Locale } from '@/lib/i18n';
+import { storeInfo } from '@/lib/store-info';
 import styles from '../delivery/info.module.css';
+import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import { ShieldCheck, RotateCcw, AlertCircle } from 'lucide-react';
 
 interface WarrantyPageProps {
   params: Promise<{ locale: string }>;
+}
+
+export async function generateMetadata({ params }: WarrantyPageProps): Promise<Metadata> {
+  const locale: Locale = (await params).locale === 'en' ? 'en' : 'ru';
+  // TODO(owner): warranty term is not confirmed, so the description names no number
+  return pageMetadata({
+    locale,
+    path: '/warranty',
+    title: locale === 'en' ? 'Warranty and returns' : 'Гарантия и возврат',
+    description:
+      locale === 'en'
+        ? 'Manufacturer warranty with every purchase, the term is stated on the warranty card. 14 days to return or exchange.'
+        : 'Гарантия производителя на каждую покупку, срок указан в гарантийном талоне. 14 дней на возврат и обмен.',
+  });
 }
 
 export default async function WarrantyPage({ params }: WarrantyPageProps) {
@@ -23,10 +40,11 @@ export default async function WarrantyPage({ params }: WarrantyPageProps) {
             <ShieldCheck size={24} className={styles.icon} />
             <h3>{locale === 'ru' ? 'Официальная гарантия' : 'Official Warranty'}</h3>
           </div>
+          {/* TODO(owner): the site showed both "1 год" and "12–24 месяца"; no term is shown until confirmed */}
           <p>
             {locale === 'ru'
-              ? 'На всю электронику распространяется официальная гарантия производителя сроком от 12 до 24 месяцев.'
-              : 'All electronics carry manufacturer warranty ranging from 12 to 24 months.'}
+              ? 'На технику действует гарантия производителя. Срок указан в гарантийном талоне конкретного устройства.'
+              : 'Devices come with the manufacturer’s warranty. The term is stated on each device’s warranty card.'}
           </p>
         </div>
 
@@ -45,12 +63,13 @@ export default async function WarrantyPage({ params }: WarrantyPageProps) {
         <div className={styles.card}>
           <div className={styles.cardHeader}>
             <AlertCircle size={24} className={styles.icon} />
-            <h3>{locale === 'ru' ? 'Сервисные центры' : 'Authorized Service'}</h3>
+            <h3>{locale === 'ru' ? 'Гарантийный случай' : 'Warranty claims'}</h3>
           </div>
+          {/* TODO(owner): name the authorized service centres only after they are confirmed */}
           <p>
             {locale === 'ru'
-              ? 'Ремонт и диагностика осуществляются в авторизованных сервисных центрах Ташкента и регионов.'
-              : 'Diagnostics and repairs conducted at authorized local service centers.'}
+              ? `Если с устройством что-то не так, позвоните в поддержку: ${storeInfo.phone}. Подскажем, куда обратиться, и поможем с диагностикой.`
+              : `If something is wrong with your device, call support: ${storeInfo.phone}. We’ll tell you where to go and help with diagnostics.`}
           </p>
         </div>
       </div>

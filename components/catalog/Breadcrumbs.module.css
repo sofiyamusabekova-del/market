@@ -1,0 +1,41 @@
+.nav {
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.list {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.item a {
+  /* 32px tall tap area without changing the line's look */
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  transition: color var(--transition-fast);
+}
+
+.item a:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.item [aria-current='page'] {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.sep {
+  color: var(--text-muted);
+}

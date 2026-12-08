@@ -72,7 +72,7 @@ let inMemoryOrders: AdminOrder[] = [
         titleEn: 'Apple iPhone 16 Pro Max 256GB Desert Titanium',
         price: 17890000,
         quantity: 1,
-        image: 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?auto=format&fit=crop&w=800&q=80',
+        image: 'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=800&q=80',
       },
     ],
   },

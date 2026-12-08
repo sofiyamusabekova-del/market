@@ -9,15 +9,13 @@ import { Price } from '@/components/ui/Price';
 import { Plus, Star, Heart, GitCompareArrows } from 'lucide-react';
 import Link from 'next/link';
 import { useStore } from '@/lib/store';
+import { ProductImage } from '@/components/ui/ProductImage';
 
 interface ProductCardProps {
   product: Product;
   locale: Locale;
   onAddToCart?: (product: Product) => void;
 }
-
-const FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=600&q=80';
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product, locale, onAddToCart }) => {
   const title = product.title[locale] || product.title.ru;
@@ -36,47 +34,47 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, locale, onAdd
     <article className={styles.card}>
       <div className={styles.media}>
         <Link href={href} className={styles.imageLink} tabIndex={-1} aria-hidden="true">
-          <img
-            src={product.images[0] || FALLBACK_IMAGE}
+          {/* Decorative: the title link below names the product */}
+          <ProductImage
+            images={product.images}
             alt=""
+            sizes="(max-width: 600px) 50vw, (max-width: 1024px) 33vw, 25vw"
             className={styles.image}
-            loading="lazy"
-            decoding="async"
-            onError={(e) => {
-              // Dead remote URL: try the product's next photo, then the neutral fallback
-              const img = e.currentTarget;
-              const tried = Number(img.dataset.attempt || 0) + 1;
-              img.dataset.attempt = String(tried);
-              const next = product.images[tried] || (tried <= product.images.length ? FALLBACK_IMAGE : '');
-              if (next) img.src = next;
-              else img.style.visibility = 'hidden';
-            }}
           />
         </Link>
 
         <div className={styles.badges}>
           {product.isNew && <Badge variant="new">{locale === 'ru' ? 'Новинка' : 'New'}</Badge>}
           {product.discountPercent ? <Badge variant="discount">−{product.discountPercent}%</Badge> : null}
+          {!product.inStock && <Badge variant="neutral">{locale === 'ru' ? 'Нет в наличии' : 'Out of stock'}</Badge>}
         </div>
 
         <div className={styles.quickActions}>
           <button
             type="button"
-            onClick={() => toggleFavorite(product.slug)}
+            onClick={() => toggleFavorite(product.slug, product.title)}
             className={`${styles.iconBtn} ${fav ? styles.favActive : ''}`}
             aria-pressed={fav}
             aria-label={locale === 'ru' ? 'В избранное' : 'Add to favorites'}
-            title={locale === 'ru' ? 'В избранное' : 'Add to favorites'}
+            title={
+              fav
+                ? locale === 'ru' ? 'Убрать из избранного' : 'Remove from favorites'
+                : locale === 'ru' ? 'В избранное' : 'Add to favorites'
+            }
           >
             <Heart size={16} fill={fav ? 'currentColor' : 'none'} />
           </button>
           <button
             type="button"
-            onClick={() => toggleCompare(product.slug)}
+            onClick={() => toggleCompare(product.slug, { categorySlug: product.categorySlug, title: product.title })}
             className={`${styles.iconBtn} ${styles.compareBtn} ${comp ? styles.compareActive : ''}`}
             aria-pressed={comp}
             aria-label={locale === 'ru' ? 'Сравнить' : 'Compare'}
-            title={locale === 'ru' ? 'Сравнить' : 'Compare'}
+            title={
+              comp
+                ? locale === 'ru' ? 'Убрать из сравнения' : 'Remove from compare'
+                : locale === 'ru' ? 'Сравнить' : 'Compare'
+            }
           >
             <GitCompareArrows size={16} />
           </button>
@@ -84,13 +82,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, locale, onAdd
       </div>
 
       <div className={styles.content}>
-        <div className={styles.meta}>
-          <Star size={13} fill="currentColor" className={styles.star} />
-          <span className={styles.rating}>{product.rating.toFixed(1)}</span>
-          <span className={styles.reviews}>
-            · {product.reviewCount} {locale === 'ru' ? 'отзывов' : 'reviews'}
-          </span>
-        </div>
+        {product.reviewCount > 0 && (
+          <div className={styles.meta}>
+            <Star size={13} fill="currentColor" className={styles.star} aria-hidden="true" />
+            <span className={styles.rating} aria-hidden="true">{product.rating.toFixed(1)}</span>
+            <span aria-hidden="true">({product.reviewCount})</span>
+            <span className="sr-only">
+              {locale === 'ru'
+                ? `Рейтинг ${product.rating.toFixed(1)} из 5, отзывов: ${product.reviewCount}`
+                : `Rated ${product.rating.toFixed(1)} of 5, ${product.reviewCount} reviews`}
+            </span>
+          </div>
+        )}
 
         <Link href={href} className={styles.titleLink}>
           <h3 className={styles.title}>{title}</h3>

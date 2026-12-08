@@ -1,25 +1,14 @@
 .breadcrumbs {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.8125rem;
-  color: var(--text-muted);
   margin-bottom: clamp(1.5rem, 3vw, 2.5rem);
-  flex-wrap: wrap;
 }
 
-.breadcrumbs a {
-  color: var(--text-secondary);
-  transition: color var(--transition-fast);
+/* Long product names: the last crumb is shortened, the page heading shows the full name */
+.breadcrumbs li:last-child {
+  min-width: 0;
+  max-width: min(360px, 100%);
 }
 
-.breadcrumbs a:hover {
-  color: var(--text-primary);
-}
-
-.currentBreadcrumb {
-  color: var(--text-primary);
-  max-width: 320px;
+.breadcrumbs li:last-child span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -49,13 +38,136 @@
   overflow: hidden;
 }
 
-.mainImage {
+.zoomTrigger {
   position: absolute;
   inset: 0;
+  display: block;
   width: 100%;
-  height: 100%;
+  cursor: zoom-in;
+}
+
+.mainImage {
   object-fit: cover;
-  animation: imgIn 500ms var(--ease-out);
+  animation: imgIn var(--dur-enter) var(--ease-out);
+}
+
+.zoomHint {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.zoomTrigger:hover .zoomHint,
+.zoomTrigger:focus-visible .zoomHint {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .zoomHint {
+    opacity: 1;
+  }
+}
+
+.galleryArrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+  transition: background-color var(--transition-fast);
+}
+
+.galleryArrow:hover {
+  background: #fff;
+}
+
+.galleryPrev {
+  left: 1rem;
+}
+
+.galleryNext {
+  right: 1rem;
+}
+
+/* Lightbox */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(23, 23, 23, 0.94);
+  display: grid;
+  place-items: center;
+  animation: fadeIn var(--dur-fade) var(--ease-out);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.lightboxImage {
+  position: relative;
+  width: min(92vw, 1100px);
+  height: min(84vh, 1100px);
+}
+
+.lightboxImage img {
+  object-fit: contain;
+}
+
+.lightboxClose {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 3;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.lightboxClose:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.lightboxArrow {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  box-shadow: none;
+}
+
+.lightboxArrow:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.lightboxCount {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--text-on-dark-muted);
+  font-size: var(--fs-sm);
 }
 
 @keyframes imgIn {
@@ -81,6 +193,7 @@
 }
 
 .thumbWrapper {
+  position: relative;
   flex-shrink: 0;
   width: 76px;
   height: 76px;
@@ -103,8 +216,6 @@
 }
 
 .thumbImage {
-  width: 100%;
-  height: 100%;
   object-fit: cover;
 }
 
@@ -116,12 +227,35 @@
   min-width: 0;
 }
 
-.ratingBar {
+.metaBar {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
-  font-size: 0.875rem;
+}
+
+.brand {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.ratingBar {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 32px; /* tap area; the negative margin keeps the old spacing */
+  margin-block: -0.75rem -0.25rem;
+  font-size: var(--fs-sm);
+}
+
+.ratingBar:hover .reviewText {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .star {
@@ -133,11 +267,10 @@
 }
 
 .reviewText {
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .stockBadge {
-  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -154,7 +287,7 @@
 }
 
 .stockOut {
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .productTitle {
@@ -194,6 +327,66 @@
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
+}
+
+.buyRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+/* The button shares the row with the stepper; on very narrow screens it moves to its own line */
+.buyRow > button {
+  flex: 1 1 12rem;
+  min-width: 0;
+  width: auto;
+}
+
+.qty {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-lg);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-default);
+}
+
+.qty button {
+  width: 44px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  color: var(--text-primary);
+}
+
+.qty button:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.qty output {
+  min-width: 2ch;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.addedNote {
+  min-height: 1.4em;
+  margin-top: -0.25rem;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.addedNote a {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.addedNote a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .secondaryActions {
@@ -260,11 +453,82 @@
   color: var(--text-secondary);
 }
 
+.perkRow a {
+  color: var(--text-primary);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Description, specs and reviews: full width under the purchase area */
+.details {
+  margin-top: clamp(3rem, 6vw, 5rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: start;
+}
+
+.reviews {
+  grid-column: 1 / -1;
+  padding-top: 2rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
 .descSection h2,
-.specsSection h2 {
-  font-size: 1.25rem;
+.specsSection h2,
+.reviews h2 {
+  font-size: var(--fs-h3, 1.5rem);
   letter-spacing: -0.02em;
-  margin-bottom: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.specGroup + .specGroup {
+  margin-top: 1.5rem;
+}
+
+.specGroupTitle {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin-bottom: 0.25rem;
+}
+
+.reviewSummary {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.reviewScore {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 5vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.reviewScore span {
+  margin-left: 0.25rem;
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.reviewStars {
+  display: flex;
+  gap: 0.15rem;
+}
+
+.reviewNote {
+  margin-top: 0.4rem;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  max-width: 52ch;
 }
 
 .descText {
@@ -289,7 +553,7 @@
 }
 
 .specName {
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .specValue {
@@ -310,6 +574,9 @@
 }
 
 .relatedLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px; /* touch target */
   font-size: 0.9375rem;
   font-weight: 600;
   white-space: nowrap;
@@ -338,13 +605,34 @@
   .galleryColumn {
     position: static;
   }
+  .details {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 480px) {
+  .galleryArrow:not(.lightboxArrow) {
+    width: 38px;
+    height: 38px;
+    margin-top: -19px;
+  }
+  .galleryPrev {
+    left: 0.6rem;
+  }
+  .galleryNext {
+    right: 0.6rem;
+  }
   .secondaryActions {
     grid-template-columns: 1fr;
   }
   .relatedGrid {
     gap: 1.75rem 0.85rem;
+  }
+}
+
+/* Same breakpoint as the home grid: two cards don't fit below 360px */
+@media (max-width: 359px) {
+  .relatedGrid {
+    grid-template-columns: 1fr;
   }
 }

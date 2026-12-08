@@ -1,10 +1,21 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { uploadToNeonStorage, listNeonStorageFiles, isStorageConfigured } from '@/lib/neon-storage';
 import { invokeNeonHelloFunction } from '@/lib/neon-functions';
 import { fetchNeonAuthJwks, neonAuthConfig } from '@/lib/neon-auth';
+import { requireAdmin } from '@/lib/admin-auth';
 
-export async function GET() {
+export const dynamic = 'force-dynamic';
+
+/**
+ * Infrastructure self-test. Admin only (session or `Authorization: Bearer ADMIN_API_KEY`):
+ * it reveals the database version and service URLs, and every call writes a file to storage.
+ */
+export async function GET(req: NextRequest) {
+  if (!(await requireAdmin(req))) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+  }
+
   const results: Record<string, any> = {
     timestamp: new Date().toISOString(),
     services: {},
@@ -77,5 +88,5 @@ export async function GET() {
   }
 
   const allPassed = Object.values(results.services).every((s: any) => s.status === 'ok');
-  return NextResponse.json(results, { status: allPassed ? 200 : 207 });
+  return NextResponse.json(results, { status: allPassed ? 200 : 207, headers: { 'Cache-Control': 'no-store' } });
 }

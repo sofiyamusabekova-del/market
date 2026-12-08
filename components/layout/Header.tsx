@@ -15,6 +15,21 @@ interface HeaderProps {
   categories: Category[];
 }
 
+export const Logo: React.FC<{ locale: Locale; className?: string; onClick?: () => void }> = ({
+  locale,
+  className = '',
+  onClick,
+}) => (
+  <Link href={`/${locale}`} className={`${styles.logo} ${className}`} aria-label="VOLT STORE" onClick={onClick}>
+    <span className={styles.logoMark} aria-hidden="true">
+      VOLT
+    </span>
+    <span className={styles.logoWord} aria-hidden="true">
+      STORE
+    </span>
+  </Link>
+);
+
 export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
   const ru = locale === 'ru';
   const pathname = usePathname();
@@ -27,7 +42,10 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
+  const burgerRef = useRef<HTMLButtonElement>(null);
+  const sheetCloseRef = useRef<HTMLButtonElement>(null);
   const catalogCloseTimer = useRef<number | undefined>(undefined);
+  const wasMenuOpen = useRef(false);
 
   const switchLocale: Locale = ru ? 'en' : 'ru';
   // Keep the visitor on the same page when switching language
@@ -62,8 +80,15 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
     if (searchOpen) searchRef.current?.focus();
   }, [searchOpen]);
 
+  // Mobile sheet: lock page scroll, move focus in on open and back to the burger on close
   useEffect(() => {
     document.body.style.overflow = menuOpen ? 'hidden' : '';
+    if (menuOpen) {
+      sheetCloseRef.current?.focus();
+    } else if (wasMenuOpen.current) {
+      burgerRef.current?.focus();
+    }
+    wasMenuOpen.current = menuOpen;
     return () => {
       document.body.style.overflow = '';
     };
@@ -81,6 +106,14 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // The sheet is a full-screen overlay on phones; close it if the window grows to desktop width
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 961px)');
+    const onChange = () => mq.matches && setMenuOpen(false);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   const submitSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const q = query.trim();
@@ -91,11 +124,13 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
 
   const openCatalog = () => {
     window.clearTimeout(catalogCloseTimer.current);
+    setSearchOpen(false);
     setCatalogOpen(true);
   };
   const closeCatalogSoon = () => {
     catalogCloseTimer.current = window.setTimeout(() => setCatalogOpen(false), 120);
   };
+  const closeMenu = () => setMenuOpen(false);
 
   // Counts come from localStorage: render them only after hydration to avoid mismatches
   const favCount = mounted ? favorites.length : 0;
@@ -106,9 +141,7 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
     <>
       <header className={`${styles.header} ${scrolled || searchOpen || catalogOpen ? styles.scrolled : ''}`}>
         <div className={`container ${styles.inner}`}>
-          <Link href={`/${locale}`} className={styles.logo} aria-label="VOLTSTORE">
-            <span className={styles.logoMark}>VOLT</span>STORE
-          </Link>
+          <Logo locale={locale} />
 
           <nav className={styles.nav} aria-label={ru ? 'Основная навигация' : 'Main navigation'}>
             {nav.map((item) =>
@@ -123,10 +156,12 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
                     href={item.href}
                     className={`${styles.navLink} ${isActive(item.href) ? styles.navActive : ''}`}
                     aria-expanded={catalogOpen}
+                    aria-controls="header-catalog-menu"
+                    aria-current={isActive(item.href) ? 'page' : undefined}
                     onFocus={openCatalog}
                   >
                     {item.label}
-                    <ChevronDown size={14} className={styles.chevron} />
+                    <ChevronDown size={14} className={styles.chevron} aria-hidden="true" />
                   </Link>
                 </div>
               ) : (
@@ -134,6 +169,7 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
                   key={item.href}
                   href={item.href}
                   className={`${styles.navLink} ${isActive(item.href, item.exact) ? styles.navActive : ''}`}
+                  aria-current={isActive(item.href, item.exact) ? 'page' : undefined}
                 >
                   {item.label}
                 </Link>
@@ -145,57 +181,69 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
             <button
               type="button"
               className={styles.iconBtn}
-              onClick={() => setSearchOpen((v) => !v)}
+              onClick={() => {
+                setCatalogOpen(false);
+                setSearchOpen((v) => !v);
+              }}
               aria-label={ru ? 'Поиск' : 'Search'}
               aria-expanded={searchOpen}
+              aria-controls="header-search"
             >
               <Search size={19} strokeWidth={1.75} />
             </button>
-
-            <Link
-              href={`/${locale}/compare`}
-              className={`${styles.iconBtn} ${styles.hideMobile}`}
-              aria-label={ru ? 'Сравнение' : 'Compare'}
-              title={ru ? 'Сравнение' : 'Compare'}
-            >
-              <GitCompareArrows size={19} strokeWidth={1.75} />
-              {compareCount > 0 && <span className={styles.dot}>{compareCount}</span>}
-            </Link>
-
-            <Link
-              href={`/${locale}/favorites`}
-              className={`${styles.iconBtn} ${styles.hideMobile}`}
-              aria-label={ru ? 'Избранное' : 'Favorites'}
-              title={ru ? 'Избранное' : 'Favorites'}
-            >
-              <Heart size={19} strokeWidth={1.75} />
-              {favCount > 0 && <span className={styles.dot}>{favCount}</span>}
-            </Link>
 
             <div className={styles.hideMobile}>
               <AuthModal locale={locale} />
             </div>
 
+            <Link
+              href={`/${locale}/favorites`}
+              className={`${styles.iconBtn} ${styles.hideMobile}`}
+              aria-label={`${ru ? 'Избранное' : 'Favorites'}${favCount ? `: ${favCount}` : ''}`}
+              title={ru ? 'Избранное' : 'Favorites'}
+            >
+              <Heart size={19} strokeWidth={1.75} />
+              {favCount > 0 && (
+                <span className={styles.dot} aria-hidden="true">
+                  {favCount}
+                </span>
+              )}
+            </Link>
+
+            {/* Comparison is secondary: the icon appears only once something is being compared */}
+            {compareCount > 0 && (
+              <Link
+                href={`/${locale}/compare`}
+                className={`${styles.iconBtn} ${styles.hideMobile}`}
+                aria-label={`${ru ? 'Сравнение' : 'Compare'}: ${compareCount}`}
+                title={ru ? 'Сравнение' : 'Compare'}
+              >
+                <GitCompareArrows size={19} strokeWidth={1.75} />
+                <span className={styles.dot} aria-hidden="true">
+                  {compareCount}
+                </span>
+              </Link>
+            )}
+
             <Link href={switchHref} className={`${styles.lang} ${styles.hideMobile}`} hrefLang={switchLocale}>
               {switchLocale.toUpperCase()}
             </Link>
 
-            <Link
-              href={`/${locale}/cart`}
-              className={styles.cart}
-              aria-label={`${ru ? 'Корзина' : 'Bag'}: ${bagCount}`}
-            >
-              <ShoppingBag size={17} strokeWidth={2} />
-              <span key={bagCount} className={styles.cartCount}>
+            <Link href={`/${locale}/cart`} className={styles.cart} aria-label={`${ru ? 'Корзина' : 'Bag'}: ${bagCount}`}>
+              <ShoppingBag size={17} strokeWidth={2} aria-hidden="true" />
+              <span key={bagCount} className={`${styles.cartCount} ${bagCount > 0 ? styles.cartCountBump : ''}`} aria-hidden="true">
                 {bagCount}
               </span>
             </Link>
 
             <button
+              ref={burgerRef}
               type="button"
               className={`${styles.iconBtn} ${styles.burger}`}
               onClick={() => setMenuOpen(true)}
               aria-label={ru ? 'Открыть меню' : 'Open menu'}
+              aria-expanded={menuOpen}
+              aria-controls="header-mobile-menu"
             >
               <Menu size={22} strokeWidth={1.75} />
             </button>
@@ -204,17 +252,18 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
 
         {/* Mega menu */}
         <div
+          id="header-catalog-menu"
           className={`${styles.mega} ${catalogOpen ? styles.megaOpen : ''}`}
           onMouseEnter={openCatalog}
           onMouseLeave={closeCatalogSoon}
-          aria-hidden={!catalogOpen}
+          inert={!catalogOpen}
         >
           <div className={`container ${styles.megaInner}`}>
             <div className={styles.megaIntro}>
               <span className="eyebrow">{ru ? 'Каталог' : 'Catalog'}</span>
               <p>{ru ? 'Оригинальная техника с официальной гарантией.' : 'Genuine devices with official warranty.'}</p>
-              <Link href={`/${locale}/catalog`} className={styles.megaAll} tabIndex={catalogOpen ? 0 : -1}>
-                {ru ? 'Весь каталог' : 'Browse all'} <ArrowRight size={15} />
+              <Link href={`/${locale}/catalog`} className={styles.megaAll}>
+                {ru ? 'Весь каталог' : 'Browse all'} <ArrowRight size={15} aria-hidden="true" />
               </Link>
             </div>
             <ul className={styles.megaList}>
@@ -223,12 +272,11 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
                   <Link
                     href={`/${locale}/catalog/${c.slug}`}
                     className={styles.megaLink}
-                    tabIndex={catalogOpen ? 0 : -1}
                     onBlur={closeCatalogSoon}
                     onFocus={openCatalog}
                   >
                     <span>{c.name[locale]}</span>
-                    <small>{c.itemCount}</small>
+                    <ArrowRight size={16} className={styles.megaArrow} aria-hidden="true" />
                   </Link>
                 </li>
               ))}
@@ -237,9 +285,9 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
         </div>
 
         {/* Search drawer */}
-        <div className={`${styles.search} ${searchOpen ? styles.searchOpen : ''}`} aria-hidden={!searchOpen}>
+        <div id="header-search" className={`${styles.search} ${searchOpen ? styles.searchOpen : ''}`} inert={!searchOpen}>
           <form className={`container ${styles.searchForm}`} onSubmit={submitSearch} role="search">
-            <Search size={22} strokeWidth={1.75} className={styles.searchIcon} />
+            <Search size={22} strokeWidth={1.75} className={styles.searchIcon} aria-hidden="true" />
             <input
               ref={searchRef}
               type="search"
@@ -247,10 +295,10 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
               onChange={(e) => setQuery(e.target.value)}
               placeholder={ru ? 'Поиск: iPhone, MacBook, наушники…' : 'Search: iPhone, MacBook, headphones…'}
               className={styles.searchInput}
-              tabIndex={searchOpen ? 0 : -1}
               aria-label={ru ? 'Поиск по каталогу' : 'Search the catalog'}
+              enterKeyHint="search"
             />
-            <button type="submit" className={styles.searchSubmit} tabIndex={searchOpen ? 0 : -1}>
+            <button type="submit" className={styles.searchSubmit}>
               {ru ? 'Найти' : 'Search'}
             </button>
           </form>
@@ -260,6 +308,7 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
       {(searchOpen || catalogOpen) && (
         <div
           className={styles.scrim}
+          aria-hidden="true"
           onClick={() => {
             setSearchOpen(false);
             setCatalogOpen(false);
@@ -268,15 +317,21 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
       )}
 
       {/* Mobile menu */}
-      <div className={`${styles.sheet} ${menuOpen ? styles.sheetOpen : ''}`} aria-hidden={!menuOpen}>
+      <div
+        id="header-mobile-menu"
+        className={`${styles.sheet} ${menuOpen ? styles.sheetOpen : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={ru ? 'Меню' : 'Menu'}
+        inert={!menuOpen}
+      >
         <div className={styles.sheetTop}>
-          <Link href={`/${locale}`} className={styles.logo}>
-            <span className={styles.logoMark}>VOLT</span>STORE
-          </Link>
+          <Logo locale={locale} onClick={closeMenu} />
           <button
+            ref={sheetCloseRef}
             type="button"
             className={styles.iconBtn}
-            onClick={() => setMenuOpen(false)}
+            onClick={closeMenu}
             aria-label={ru ? 'Закрыть меню' : 'Close menu'}
           >
             <X size={22} strokeWidth={1.75} />
@@ -284,19 +339,25 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
         </div>
 
         <form className={styles.sheetSearch} onSubmit={submitSearch} role="search">
-          <Search size={18} strokeWidth={1.75} />
+          <Search size={18} strokeWidth={1.75} aria-hidden="true" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={ru ? 'Поиск по каталогу' : 'Search the catalog'}
             aria-label={ru ? 'Поиск по каталогу' : 'Search the catalog'}
+            enterKeyHint="search"
           />
         </form>
 
-        <nav className={styles.sheetNav}>
+        <nav className={styles.sheetNav} aria-label={ru ? 'Основная навигация' : 'Main navigation'}>
           {nav.map((item) => (
-            <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)}>
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={closeMenu}
+              aria-current={isActive(item.href, item.exact) ? 'page' : undefined}
+            >
               {item.label}
             </Link>
           ))}
@@ -305,19 +366,23 @@ export const Header: React.FC<HeaderProps> = ({ locale, categories }) => {
         <div className={styles.sheetCats}>
           <span className="eyebrow">{ru ? 'Категории' : 'Categories'}</span>
           {categories.map((c) => (
-            <Link key={c.id} href={`/${locale}/catalog/${c.slug}`} onClick={() => setMenuOpen(false)}>
+            <Link key={c.id} href={`/${locale}/catalog/${c.slug}`} onClick={closeMenu}>
               {c.name[locale]}
             </Link>
           ))}
         </div>
 
         <div className={styles.sheetFoot}>
-          <Link href={`/${locale}/favorites`} onClick={() => setMenuOpen(false)}>
-            <Heart size={18} strokeWidth={1.75} /> {ru ? 'Избранное' : 'Favorites'}
+          <Link href={`/${locale}/cart`} onClick={closeMenu}>
+            <ShoppingBag size={18} strokeWidth={1.75} aria-hidden="true" /> {ru ? 'Корзина' : 'Bag'}
+            {bagCount > 0 && <span className={styles.sheetCount}>{bagCount}</span>}
+          </Link>
+          <Link href={`/${locale}/favorites`} onClick={closeMenu}>
+            <Heart size={18} strokeWidth={1.75} aria-hidden="true" /> {ru ? 'Избранное' : 'Favorites'}
             {favCount > 0 && <span className={styles.sheetCount}>{favCount}</span>}
           </Link>
-          <Link href={`/${locale}/compare`} onClick={() => setMenuOpen(false)}>
-            <GitCompareArrows size={18} strokeWidth={1.75} /> {ru ? 'Сравнение' : 'Compare'}
+          <Link href={`/${locale}/compare`} onClick={closeMenu}>
+            <GitCompareArrows size={18} strokeWidth={1.75} aria-hidden="true" /> {ru ? 'Сравнение' : 'Compare'}
             {compareCount > 0 && <span className={styles.sheetCount}>{compareCount}</span>}
           </Link>
           <div className={styles.sheetRow}>

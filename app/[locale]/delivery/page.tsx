@@ -1,10 +1,25 @@
 import React from 'react';
 import { Locale } from '@/lib/i18n';
 import styles from './info.module.css';
+import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import { Truck, Clock, ShieldCheck, MapPin } from 'lucide-react';
 
 interface DeliveryPageProps {
   params: Promise<{ locale: string }>;
+}
+
+export async function generateMetadata({ params }: DeliveryPageProps): Promise<Metadata> {
+  const locale: Locale = (await params).locale === 'en' ? 'en' : 'ru';
+  return pageMetadata({
+    locale,
+    path: '/delivery',
+    title: locale === 'en' ? 'Delivery and payment' : 'Доставка и оплата',
+    description:
+      locale === 'en'
+        ? 'Same-day delivery in Tashkent for orders before 16:00, 24–48 hours to regions. Pickup, payment methods and costs.'
+        : 'По Ташкенту — день в день при заказе до 16:00, по регионам — 24–48 часов. Самовывоз, способы оплаты и стоимость.',
+  });
 }
 
 export default async function DeliveryPage({ params }: DeliveryPageProps) {
@@ -25,8 +40,10 @@ export default async function DeliveryPage({ params }: DeliveryPageProps) {
           </div>
           <p>
             {locale === 'ru'
-              ? 'Экспресс-доставка день в день при заказе до 16:00. Стоимость — бесплатно при заказе от 5 000 000 сум.'
-              : 'Same-day express delivery for orders before 16:00. Free on orders above 5,000,000 UZS.'}
+              ? 'Доставка день в день при заказе до 16:00. Стоимость видна при оформлении заказа.'
+              : 'Same-day delivery for orders before 16:00. The cost is shown at checkout.'}
+            {/* TODO(owner): the page promised free delivery from 5 000 000 сум, but checkout always charges.
+                Restore the threshold here only together with the server calculation in lib/delivery.ts. */}
           </p>
         </div>
 
@@ -49,8 +66,8 @@ export default async function DeliveryPage({ params }: DeliveryPageProps) {
           </div>
           <p>
             {locale === 'ru'
-              ? 'Оплата онлайн картами Uzum / Payme / Click / Visa / Mastercard, либо наличными курьеру при получении.'
-              : 'Online payment via Uzum, Payme, Click, Visa, Mastercard, or cash upon delivery.'}
+              ? 'Онлайн через Payme, Click или картой Visa / Mastercard, либо наличными и картой курьеру при получении.'
+              : 'Online via Payme, Click or a Visa / Mastercard card, or cash and card to the courier on delivery.'}
           </p>
         </div>
 

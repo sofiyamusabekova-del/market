@@ -1,25 +1,19 @@
 import { Metadata } from 'next';
+import { SITE_NAME, SITE_URL } from './seo';
 
+/** Site-wide defaults. Every public page overrides title, description, canonical and OG via lib/seo.ts. */
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: 'VOLT STORE — Премиальный интернет-магазин электроники',
-    template: '%s | VOLT STORE',
+    template: `%s | ${SITE_NAME}`,
   },
   description:
-    'Флагманские смартфоны, ноутбуки, аудиотехника и бытовая техника с официальной гарантией 1 год и экспресс-доставкой по Ташкенту и всему Узбекистану.',
-  keywords: [
-    'интернет магазин электроники',
-    'купить iPhone в Ташкенте',
-    'ноутбуки Ташкент',
-    'бытовая техника Узбекистан',
-    'VOLT STORE',
-    'electronics shop Uzbekistan',
-  ],
+    // TODO(owner): warranty term is not confirmed, so it is not named here
+    'Флагманские смартфоны, ноутбуки, аудиотехника и бытовая техника с гарантией производителя. Доставка по Ташкенту день в день и по всему Узбекистану.',
+  applicationName: SITE_NAME,
   openGraph: {
-    title: 'VOLT STORE — Премиальная электроника в Узбекистане',
-    description: 'Официальная гарантия 1 год, проверенные бренды и экспресс-доставка.',
-    url: 'https://voltstore.uz',
-    siteName: 'VOLT STORE',
+    siteName: SITE_NAME,
     locale: 'ru_RU',
     type: 'website',
   },
@@ -27,4 +21,5 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
+  formatDetection: { telephone: false },
 };

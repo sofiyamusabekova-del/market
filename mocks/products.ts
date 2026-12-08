@@ -100,7 +100,7 @@ export const mockProducts: Product[] = [
     categorySlug: 'smartphones',
     images: [
       'https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?auto=format&fit=crop&w=800&q=80',
-      'https://images.unsplash.com/photo-1580910051074-3eb694886505?auto=format&fit=crop&w=800&q=80',
+      // Removed the second photo: it showed an iPhone, not a Samsung. TODO(owner): real S24 Ultra photos.
     ],
     inStock: true,
     stockCount: 8,

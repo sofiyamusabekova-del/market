@@ -22,19 +22,39 @@
   gap: 1.5rem;
 }
 
-/* Logo */
+/* Logo — "VOLT STORE": heavy VOLT, light STORE, pink spark between */
 .logo {
   justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32em;
   font-family: var(--font-display);
-  font-size: 1.2rem;
-  font-weight: 500;
-  letter-spacing: -0.04em;
+  font-size: 1.125rem;
+  letter-spacing: 0.02em;
   color: var(--text-primary);
   user-select: none;
+  white-space: nowrap;
 }
 
 .logoMark {
   font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.logoMark::after {
+  content: '';
+  display: inline-block;
+  width: 0.3em;
+  height: 0.3em;
+  margin-left: 0.28em;
+  border-radius: 50%;
+  background: var(--brand);
+  vertical-align: 0.05em;
+}
+
+.logoWord {
+  font-weight: 400;
+  color: var(--text-secondary);
 }
 
 /* Desktop nav */
@@ -64,6 +84,7 @@
 
 .navLink:hover {
   color: var(--text-primary);
+  background: var(--accent-soft);
 }
 
 .navActive {
@@ -174,15 +195,20 @@
   transform: scale(0.96);
 }
 
+/* Reserve room for two digits so the pill doesn't change width when the count loads */
 .cartCount {
-  min-width: 1ch;
+  min-width: 2ch;
+  text-align: center;
   font-variant-numeric: tabular-nums;
-  animation: bump 380ms var(--ease-out);
+}
+
+.cartCountBump {
+  animation: bump var(--dur-enter) var(--ease-out);
 }
 
 @keyframes bump {
   0% { transform: scale(1); }
-  40% { transform: scale(1.35); }
+  40% { transform: scale(1.18); }
   100% { transform: scale(1); }
 }
 
@@ -203,7 +229,7 @@
   opacity: 0;
   visibility: hidden;
   transform: translateY(-6px);
-  transition: opacity var(--transition-normal), transform var(--transition-normal), visibility 0s linear 320ms;
+  transition: opacity var(--transition-normal), transform var(--transition-normal), visibility 0s linear var(--dur-enter);
 }
 
 .megaOpen {
@@ -262,15 +288,24 @@
   transition: color var(--transition-fast);
 }
 
-.megaLink small {
-  font-family: var(--font-sans);
-  font-size: 0.75rem;
-  font-weight: 500;
+.megaArrow {
+  flex-shrink: 0;
   color: var(--text-muted);
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity var(--transition-fast), transform var(--transition-fast), color var(--transition-fast);
 }
 
-.megaLink:hover {
-  color: var(--accent-hover);
+.megaLink:hover,
+.megaLink:focus-visible {
+  color: var(--text-primary);
+}
+
+.megaLink:hover .megaArrow,
+.megaLink:focus-visible .megaArrow {
+  opacity: 1;
+  transform: none;
+  color: var(--text-primary);
 }
 
 /* Search drawer */
@@ -284,7 +319,7 @@
   opacity: 0;
   visibility: hidden;
   transform: translateY(-6px);
-  transition: opacity var(--transition-normal), transform var(--transition-normal), visibility 0s linear 320ms;
+  transition: opacity var(--transition-normal), transform var(--transition-normal), visibility 0s linear var(--dur-enter);
 }
 
 .searchOpen {
@@ -320,7 +355,7 @@
 }
 
 .searchInput::placeholder {
-  color: #c7c7cc;
+  color: var(--text-muted);
 }
 
 .searchSubmit {
@@ -342,8 +377,8 @@
   position: fixed;
   inset: 0;
   z-index: 55;
-  background: rgba(22, 22, 23, 0.18);
-  animation: fade 240ms var(--ease-out);
+  background: rgba(23, 23, 23, 0.18);
+  animation: fade var(--dur-fade) var(--ease-out);
 }
 
 @keyframes fade {
@@ -363,7 +398,7 @@
   opacity: 0;
   visibility: hidden;
   transform: translateY(-12px);
-  transition: opacity var(--transition-normal), transform var(--transition-normal), visibility 0s linear 320ms;
+  transition: opacity var(--transition-normal), transform var(--transition-normal), visibility 0s linear var(--dur-enter);
 }
 
 .sheetOpen {
@@ -414,6 +449,13 @@
   font-weight: 700;
   letter-spacing: -0.03em;
   padding: 0.35rem 0;
+  color: var(--text-secondary);
+  transition: color var(--transition-fast);
+}
+
+.sheetNav a[aria-current='page'],
+.sheetNav a:hover {
+  color: var(--text-primary);
 }
 
 .sheetCats {
@@ -490,8 +532,21 @@
   }
 }
 
+/* 320–380px: logo + search + cart + burger must fit in ~280px */
 @media (max-width: 380px) {
+  .inner {
+    gap: 0.5rem;
+  }
+  .logo {
+    font-size: 1rem;
+  }
+  .iconBtn {
+    width: 36px;
+    height: 36px;
+  }
   .cart {
-    padding: 0 0.75rem;
+    margin-left: 0.2rem;
+    padding: 0 0.7rem;
+    gap: 0.4rem;
   }
 }

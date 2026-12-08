@@ -26,47 +26,48 @@
   gap: clamp(2rem, 5vw, 5rem);
 }
 
+.heroLabel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.heroLabelSep {
+  width: 1.5rem;
+  height: 1px;
+  background: var(--border-strong);
+}
+
 .heroTitle {
-  margin-top: 1.25rem;
-  font-size: clamp(2.75rem, 6.4vw, 5.75rem);
+  margin-top: 1.5rem;
+  font-size: var(--fs-display);
   font-weight: 700;
   line-height: 0.98;
   letter-spacing: -0.05em;
+  text-wrap: balance;
 }
 
-/* Line-mask reveal (frontend-atlas text-effects #3): translate and the clip inset move by
-   the same 100%, so the mask edge stays put while the line rises through it. */
 .line {
   display: block;
 }
 
-.line > span {
-  display: inline-block;
-  padding-block: 0.08em;
-  margin-block: -0.08em;
-}
-
+/* Large display text: #6E6E73 keeps contrast above 4.5:1 even if the size drops */
 .lineMuted {
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
+/* Subtle entrance that never hides the LCP text: only a short upward drift */
 @media (prefers-reduced-motion: no-preference) {
-  .line > span {
-    /* backwards, not both: once finished the clip is dropped, so the goo blur and
-       descenders are never cut off by a leftover clip-path */
-    animation: lineIn var(--dur-cinematic) var(--ease-emphasis) backwards;
-    animation-delay: calc(120ms + var(--i) * 110ms);
+  .line {
+    animation: drift var(--dur-reveal) var(--ease-emphasis) backwards;
+    animation-delay: calc(var(--i) * 90ms);
   }
 }
 
-@keyframes lineIn {
+@keyframes drift {
   from {
-    translate: 0 100%;
-    clip-path: inset(0 0 100% 0);
-  }
-  to {
-    translate: 0 0;
-    clip-path: inset(0 0 0 0);
+    translate: 0 0.18em;
   }
 }
 
@@ -85,37 +86,9 @@
   margin-top: 2.25rem;
 }
 
-.ctaPrimary,
-.ctaGhost {
-  height: 54px;
-  padding: 0 1.75rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  border-radius: var(--radius-full);
-  font-size: 1rem;
-  font-weight: 600;
-  transition: background var(--transition-fast), border-color var(--transition-fast),
-    transform var(--dur-press) var(--ease-out);
-}
-
-.ctaPrimary:active,
-.ctaGhost:active {
-  transform: scale(0.97);
-}
-
-.ctaPrimary {
-  background: var(--accent-primary);
-  color: #fff;
-}
-
-/* One hover signature for the primary CTA: the arrow nudges (transform, not gap → no reflow) */
+/* Buttons come from components/ui/Button; only the arrow nudge is hero-specific */
 .ctaPrimary svg {
   transition: transform var(--transition-normal);
-}
-
-.ctaPrimary:hover {
-  background: var(--accent-hover);
 }
 
 .ctaPrimary:focus-visible svg {
@@ -126,14 +99,6 @@
   .ctaPrimary:hover svg {
     transform: translateX(4px);
   }
-}
-
-.ctaGhost {
-  border: 1px solid var(--border-strong);
-}
-
-.ctaGhost:hover {
-  border-color: var(--text-primary);
 }
 
 .heroVisual {
@@ -181,7 +146,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--accent-hover);
+  color: var(--brand);
 }
 
 .heroChip strong {
@@ -269,6 +234,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  min-height: 44px; /* touch target; the text itself stays the same size */
   font-size: 0.9375rem;
   font-weight: 600;
   color: var(--text-primary);
@@ -348,7 +314,7 @@
   height: 100%;
   object-fit: cover;
   z-index: 0;
-  transition: transform 1000ms var(--ease-out);
+  transition: transform var(--dur-image) var(--ease-out);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, transparent 18%, #000 62%);
   mask-image: linear-gradient(to bottom, transparent 0%, transparent 18%, #000 62%);
 }
@@ -387,13 +353,6 @@
   transform: rotate(45deg);
 }
 
-/* ───────── Products ───────── */
-.productGrid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(1.75rem, 3vw, 2.5rem) clamp(1rem, 2vw, 1.5rem);
-}
-
 /* ───────── Offers (dark) ───────── */
 .offers {
   background: var(--bg-dark);
@@ -409,12 +368,48 @@
   color: var(--text-on-dark-muted);
 }
 
+.onDark .offersEyebrow {
+  color: var(--brand-on-dark);
+}
+
+.offersTitle {
+  font-size: clamp(2.25rem, 1.4rem + 3.6vw, 4rem);
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+}
+
 /* ───────── About ───────── */
 .about {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.05fr 1fr;
   gap: clamp(2rem, 6vw, 6rem);
-  align-items: start;
+  align-items: center;
+}
+
+.aboutMedia {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+  max-height: 640px;
+  width: 100%;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  background: var(--bg-secondary);
+}
+
+.aboutMedia img {
+  object-fit: cover;
+  transition: transform var(--dur-image) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .aboutMedia:hover img {
+    transform: scale(1.03);
+  }
+}
+
+.aboutBody > p {
+  margin-top: 1.5rem;
 }
 
 .aboutTitle {
@@ -457,7 +452,7 @@
 
 .stats dt {
   font-size: 0.875rem;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 /* ───────── Advantages ───────── */
@@ -493,9 +488,6 @@
 
 /* ───────── Responsive ───────── */
 @media (max-width: 1100px) {
-  .productGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .perksGrid {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -514,8 +506,8 @@
   .about {
     grid-template-columns: 1fr;
   }
-  .productGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .aboutMedia {
+    aspect-ratio: 4 / 3;
   }
 }
 
@@ -533,22 +525,27 @@
     grid-row: auto;
     min-height: 340px;
   }
+  /* Phones: one list, icon to the left of the text (no orphan cell with 5 items) */
   .perksGrid {
-    grid-template-columns: 1fr 1fr;
-    gap: 2rem 1.25rem;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+  .perk {
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    column-gap: 1rem;
+  }
+  .perkIcon {
+    grid-row: span 2;
+  }
+  .perk h3 {
+    margin-top: 0;
   }
   .heroVisual {
     aspect-ratio: 1 / 1;
   }
-  .ctaPrimary,
-  .ctaGhost {
+  .heroActions > * {
     flex: 1 1 auto;
-    justify-content: center;
   }
 }
 
-@media (max-width: 380px) {
-  .productGrid {
-    grid-template-columns: 1fr;
-  }
-}

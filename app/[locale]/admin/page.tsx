@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import { Locale } from '@/lib/i18n';
 import { AdminView } from './AdminView';
 import { AdminGate } from './AdminGate';
@@ -6,6 +7,8 @@ import { getAdminData } from '@/lib/admin-api';
 import { getAdminIdentity } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = { title: 'Admin', robots: { index: false, follow: false } };
 
 interface AdminPageProps {
   params: Promise<{ locale: string }>;

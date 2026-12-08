@@ -41,6 +41,11 @@ export interface Order {
   status: 'pending' | 'processing' | 'paid' | 'delivered';
 }
 
+export type CartChange =
+  | { kind: 'price'; title: { ru: string; en: string }; from: number; to: number }
+  | { kind: 'qty'; title: { ru: string; en: string }; to: number }
+  | { kind: 'out'; title: { ru: string; en: string } };
+
 interface StoreContextType {
   favorites: string[]; // array of product slugs
   compareList: string[]; // array of product slugs (up to 4)
@@ -49,15 +54,21 @@ interface StoreContextType {
   subtotal: number;
   discountTotal: number;
   totalAmount: number;
-  toggleFavorite: (idOrSlug: string) => void;
+  /** Pass the product title to show an "Undo" toast when removing. */
+  toggleFavorite: (idOrSlug: string, title?: { ru: string; en: string }) => void;
   isFavorite: (idOrSlug: string) => boolean;
-  toggleCompare: (idOrSlug: string) => void;
+  replaceFavorites: (slugs: string[]) => void;
+  /** Pass meta so the per-category limit works and the customer is told what was removed. */
+  toggleCompare: (idOrSlug: string, meta?: CompareMeta) => void;
+  replaceCompare: (slugs: string[]) => void;
   isInCompare: (idOrSlug: string) => boolean;
   clearCompare: () => void;
   addToCart: (product: Product, quantity?: number) => void;
   removeFromCart: (productId: string) => void;
   updateCartQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
+  replaceCart: (items: CartItem[]) => void;
+  refreshCart: (fresh: Product[]) => CartChange[];
   /** Сохраняет заказ локально. Если передан serverOrder — сохраняются цены и номер, рассчитанные сервером. */
   createOrder: (customer: CustomerInfo, serverOrder?: Order) => Order;
   getOrder: (orderNumber: string) => Order | null;
@@ -72,10 +83,18 @@ const FAVORITES_KEY = 'voltstore_favorites';
 const COMPARE_KEY = 'voltstore_compare';
 const CART_KEY = 'voltstore_cart';
 const ORDERS_KEY = 'voltstore_orders';
+const COMPARE_META_KEY = 'voltstore_compare_meta';
+export const COMPARE_LIMIT = 4;
+
+export interface CompareMeta {
+  categorySlug: string;
+  title: { ru: string; en: string };
+}
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [favorites, setFavorites] = useState<string[]>([]);
   const [compareList, setCompareList] = useState<string[]>([]);
+  const [compareMeta, setCompareMeta] = useState<Record<string, CompareMeta>>({});
   const [cart, setCart] = useState<CartItem[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [mounted, setMounted] = useState(false);
@@ -88,6 +107,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const savedCompare = localStorage.getItem(COMPARE_KEY);
       if (savedCompare) setCompareList(JSON.parse(savedCompare));
 
+      const savedMeta = localStorage.getItem(COMPARE_META_KEY);
+      if (savedMeta) setCompareMeta(JSON.parse(savedMeta));
+
       const savedCart = localStorage.getItem(CART_KEY);
       if (savedCart) setCart(JSON.parse(savedCart));
 
@@ -99,42 +121,121 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setMounted(true);
   }, []);
 
+  // Keep several open tabs in sync: hearts, compare and cart update when another tab changes them
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      try {
+        const value = e.newValue ? JSON.parse(e.newValue) : null;
+        if (e.key === FAVORITES_KEY) setFavorites(value ?? []);
+        else if (e.key === COMPARE_KEY) setCompareList(value ?? []);
+        else if (e.key === COMPARE_META_KEY) setCompareMeta(value ?? {});
+        else if (e.key === CART_KEY) setCart(value ?? []);
+        else if (e.key === ORDERS_KEY) setOrders(value ?? []);
+      } catch {
+        // Ignore malformed values written by someone else
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const saveCartToStorage = (updatedCart: CartItem[]) => {
     try {
       localStorage.setItem(CART_KEY, JSON.stringify(updatedCart));
     } catch {}
   };
 
-  const toggleFavorite = (idOrSlug: string) => {
-    setFavorites((prev) => {
-      const next = prev.includes(idOrSlug)
-        ? prev.filter((id) => id !== idOrSlug)
-        : [...prev, idOrSlug];
-      try {
-        localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+  const saveFavorites = (next: string[]) => {
+    setFavorites(next);
+    try {
+      localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
+    } catch {}
   };
+
+  const saveCompare = (next: string[]) => {
+    setCompareList(next);
+    try {
+      localStorage.setItem(COMPARE_KEY, JSON.stringify(next));
+    } catch {}
+  };
+
+  /** Pass the product title to get an "Undo" toast when the item is removed. */
+  const toggleFavorite = (idOrSlug: string, title?: { ru: string; en: string }) => {
+    const before = favorites;
+    if (before.includes(idOrSlug)) {
+      saveFavorites(before.filter((id) => id !== idOrSlug));
+      if (title) {
+        showToast({
+          kind: 'removed',
+          heading: { ru: 'Удалено из избранного', en: 'Removed from favorites' },
+          title,
+          onUndo: () => setFavorites((cur) => {
+            if (cur.includes(idOrSlug)) return cur;
+            // Restore the original order
+            const next = before.filter((id) => id === idOrSlug || cur.includes(id));
+            try {
+              localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
+            } catch {}
+            return next;
+          }),
+        });
+      }
+    } else {
+      saveFavorites([...before, idOrSlug]);
+    }
+  };
+
+  const replaceFavorites = (next: string[]) => saveFavorites(next);
+  const replaceCompare = (next: string[]) => saveCompare(next);
 
   const isFavorite = (idOrSlug: string) => {
     return favorites.includes(idOrSlug);
   };
 
-  const toggleCompare = (idOrSlug: string) => {
-    setCompareList((prev) => {
-      let next: string[];
-      if (prev.includes(idOrSlug)) {
-        next = prev.filter((id) => id !== idOrSlug);
-      } else {
-        // Max 4 items in comparison
-        next = prev.length >= 4 ? [...prev.slice(1), idOrSlug] : [...prev, idOrSlug];
-      }
+  /**
+   * Up to COMPARE_LIMIT items per category (items are compared within a category).
+   * When a category is full, its oldest item makes room, and the customer is told which one.
+   */
+  const toggleCompare = (idOrSlug: string, meta?: CompareMeta) => {
+    const prev = compareList;
+    if (prev.includes(idOrSlug)) {
+      saveCompare(prev.filter((id) => id !== idOrSlug));
+      return;
+    }
+    if (meta) {
+      const nextMeta = { ...compareMeta, [idOrSlug]: meta };
+      setCompareMeta(nextMeta);
       try {
-        localStorage.setItem(COMPARE_KEY, JSON.stringify(next));
+        localStorage.setItem(COMPARE_META_KEY, JSON.stringify(nextMeta));
       } catch {}
-      return next;
-    });
+    }
+    // Items saved before categories were remembered are not counted: better one extra column
+    // than removing a product from another category by mistake
+    const sameCategory = meta
+      ? prev.filter((s) => compareMeta[s]?.categorySlug === meta.categorySlug)
+      : prev.length >= COMPARE_LIMIT * 3
+      ? prev
+      : [];
+    if (sameCategory.length >= COMPARE_LIMIT) {
+      const dropped = sameCategory[0];
+      saveCompare([...prev.filter((s) => s !== dropped), idOrSlug]);
+      const droppedTitle = compareMeta[dropped]?.title;
+      showToast({
+        kind: 'success',
+        title: { ru: 'Добавлено в сравнение', en: 'Added to compare' },
+        text: droppedTitle
+          ? {
+              ru: `Можно сравнить до ${COMPARE_LIMIT} товаров одной категории — убран ${droppedTitle.ru}`,
+              en: `Up to ${COMPARE_LIMIT} items per category — removed ${droppedTitle.en || droppedTitle.ru}`,
+            }
+          : {
+              ru: `Можно сравнить до ${COMPARE_LIMIT} товаров — самый старый убран`,
+              en: `Up to ${COMPARE_LIMIT} items — the oldest was removed`,
+            },
+      });
+      return;
+    }
+    saveCompare([...prev, idOrSlug]);
   };
 
   const isInCompare = (idOrSlug: string) => {
@@ -168,11 +269,73 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const removeFromCart = (productId: string) => {
+    const index = cart.findIndex((item) => item.product.id === productId);
+    const removed = cart[index];
     setCart((prev) => {
       const updated = prev.filter((item) => item.product.id !== productId);
       saveCartToStorage(updated);
       return updated;
     });
+    if (removed) {
+      showToast({
+        kind: 'removed',
+        title: removed.product.title,
+        // Put the item back where it was, unless it was re-added meanwhile
+        onUndo: () =>
+          setCart((prev) => {
+            if (prev.some((i) => i.product.id === productId)) return prev;
+            const updated = [...prev];
+            updated.splice(Math.min(index, updated.length), 0, removed);
+            saveCartToStorage(updated);
+            return updated;
+          }),
+      });
+    }
+  };
+
+  /** Replaces the whole cart (used to undo "clear cart"). */
+  const replaceCart = (items: CartItem[]) => {
+    setCart(items);
+    saveCartToStorage(items);
+  };
+
+  /**
+   * Brings saved cart items up to date with the catalog: current price, stock and photos.
+   * Quantities are capped by stock; unavailable items stay in the cart, marked by inStock=false,
+   * so the customer decides. Returns what changed so the page can tell the customer.
+   */
+  const refreshCart = (fresh: Product[]): CartChange[] => {
+    const byId = new Map(fresh.map((p) => [p.id, p]));
+    const changes: CartChange[] = [];
+    let touched = false;
+    const updated = cart.map((item) => {
+        const p = byId.get(item.product.id);
+        if (!p) return item;
+        let quantity = item.quantity;
+        if (p.price !== item.product.price) {
+          changes.push({ kind: 'price', title: p.title, from: item.product.price, to: p.price });
+        }
+        if (!p.inStock && item.product.inStock !== false) {
+          changes.push({ kind: 'out', title: p.title });
+        } else if (p.inStock && p.stockCount > 0 && quantity > p.stockCount) {
+          quantity = p.stockCount;
+          changes.push({ kind: 'qty', title: p.title, to: quantity });
+        }
+        const same =
+          quantity === item.quantity &&
+          p.price === item.product.price &&
+          p.oldPrice === item.product.oldPrice &&
+          p.inStock === item.product.inStock &&
+          p.stockCount === item.product.stockCount;
+        if (same) return item;
+        touched = true;
+        return { product: p, quantity };
+    });
+    if (touched) {
+      setCart(updated);
+      saveCartToStorage(updated);
+    }
+    return changes;
   };
 
   const updateCartQuantity = (productId: string, quantity: number) => {
@@ -283,13 +446,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         totalAmount: mounted ? totalAmount : 0,
         toggleFavorite,
         isFavorite,
+        replaceFavorites,
         toggleCompare,
+        replaceCompare,
         isInCompare,
         clearCompare,
         addToCart,
         removeFromCart,
         updateCartQuantity,
         clearCart,
+        replaceCart,
+        refreshCart,
         createOrder,
         getOrder,
         updateOrderStatus,

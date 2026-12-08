@@ -36,5 +36,6 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+  // opengraph-image is a root-level metadata route (no locale prefix)
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|opengraph-image).*)'],
 };

@@ -14,9 +14,16 @@
 }
 
 .old {
-  color: var(--text-muted);
+  /* small text: --text-muted (#86868B) fails 4.5:1, secondary passes */
+  color: var(--text-secondary);
   text-decoration: line-through;
   font-weight: 400;
+}
+
+/* A price never breaks between digits and the currency */
+.current,
+.old {
+  white-space: nowrap;
 }
 
 .sm .current {
@@ -31,6 +38,22 @@
 }
 .md .old {
   font-size: 0.9rem;
+}
+
+/* Narrow product cards (2 columns on phones) declare a size container */
+@container card (max-width: 220px) {
+  .md .current {
+    font-size: 1.0625rem;
+  }
+  .md .old {
+    font-size: 0.8125rem;
+  }
+}
+
+@container card (max-width: 165px) {
+  .md .current {
+    font-size: 0.9375rem;
+  }
 }
 
 .lg .current {

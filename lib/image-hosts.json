@@ -1,0 +1,4 @@
+{
+  "_comment": "Hosts that next/image may optimize (resize, AVIF/WebP). Shared by next.config.js and components/ui/ProductImage.tsx. Images from any other host are shown as-is, without going through /_next/image. Add the owner's CDN here when real product photos arrive.",
+  "hosts": ["images.unsplash.com"]
+}

@@ -1,0 +1,90 @@
+/* Category chips: scroll sideways on phones instead of wrapping into many rows */
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: clamp(1.75rem, 3vw, 2.5rem);
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* same value as .container padding, so chips scroll edge to edge */
+  margin-inline: calc(clamp(1.25rem, 4vw, 2.5rem) * -1);
+  padding-inline: clamp(1.25rem, 4vw, 2.5rem);
+  padding-block: 2px;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  flex-shrink: 0;
+  height: var(--control-sm, 36px);
+  padding: 0 1rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-default);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color var(--transition-fast), background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.tab:hover {
+  color: var(--text-primary);
+  border-color: var(--border-hover);
+}
+
+.tabActive,
+.tabActive:hover {
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: #fff;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(1.75rem, 3vw, 2.5rem) clamp(1rem, 2vw, 1.5rem);
+}
+
+.empty {
+  padding: 3rem 1.5rem;
+  border-radius: var(--radius-card);
+  background: var(--bg-secondary);
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.emptyReset {
+  margin-top: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.more {
+  display: inline-block;
+  margin-top: 2rem;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.more:hover {
+  color: var(--accent-hover);
+}
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Below 360px two columns leave no room for a 9-digit price next to the cart button */
+@media (max-width: 359px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -15,19 +15,19 @@
   gap: clamp(2rem, 5vw, 5rem);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 600ms var(--ease-out), visibility 0s linear 600ms;
+  transition: opacity var(--dur-slide) var(--ease-out), visibility 0s linear var(--dur-slide);
 }
 
 .active {
   opacity: 1;
   visibility: visible;
-  transition: opacity 600ms var(--ease-out), visibility 0s;
+  transition: opacity var(--dur-slide) var(--ease-out), visibility 0s;
 }
 
 .copy > * {
   transform: translateY(14px);
   opacity: 0;
-  transition: transform 700ms var(--ease-out), opacity 700ms var(--ease-out);
+  transition: transform var(--dur-slide) var(--ease-out), opacity var(--dur-slide) var(--ease-out);
 }
 
 .active .copy > * {
@@ -46,8 +46,8 @@
   padding: 0 0.75rem;
   align-items: center;
   border-radius: var(--radius-full);
-  background: #fff;
-  color: var(--text-primary);
+  background: var(--badge-discount);
+  color: #fff;
   font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -100,39 +100,28 @@
   margin-top: 2rem;
 }
 
-.buy,
+/* Secondary action on dark: outline pill, same height as the shared lg button */
 .more {
-  height: 48px;
+  min-height: var(--control-lg);
   padding: 0 1.6rem;
   display: inline-flex;
   align-items: center;
   border-radius: var(--radius-full);
-  font-size: 0.9375rem;
+  font-size: var(--fs-body);
   font-weight: 600;
-  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-}
-
-.buy {
-  background: #fff;
-  color: var(--text-primary);
-}
-
-.buy:hover:not(:disabled) {
-  background: #e8e8ed;
-}
-
-.buy:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.more {
   color: var(--text-on-dark);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
 }
 
-.more:hover {
+.more:hover:not(:disabled) {
   border-color: #fff;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.more:disabled {
+  opacity: var(--disabled-opacity, 0.45);
+  cursor: not-allowed;
 }
 
 .visual {
@@ -148,7 +137,7 @@
   height: 100%;
   object-fit: cover;
   transform: scale(1.06);
-  transition: transform 1400ms var(--ease-out);
+  transition: transform var(--dur-cinematic) var(--ease-out);
 }
 
 .active .visual img {
@@ -163,13 +152,24 @@
   margin-top: clamp(2rem, 4vw, 3rem);
 }
 
+/* Each dot is a 44px-tall touch target around a small visual bar; same look as before */
 .dots {
   display: flex;
-  gap: 0.5rem;
+  margin-inline: -8px;
 }
 
 .dot {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 44px;
+  padding-inline: 8px;
+  border-radius: var(--radius-full);
+}
+
+.dotBar {
   position: relative;
+  display: block;
   width: 8px;
   height: 8px;
   border-radius: var(--radius-full);
@@ -178,11 +178,11 @@
   transition: width var(--transition-normal), background var(--transition-normal);
 }
 
-.dot:hover {
+.dot:hover .dotBar {
   background: rgba(255, 255, 255, 0.5);
 }
 
-.dotActive {
+.dotActive .dotBar {
   width: 36px;
   background: rgba(255, 255, 255, 0.28);
 }
@@ -195,7 +195,7 @@
   animation: progress 7000ms linear forwards;
 }
 
-.dotActive:not(:has(.progress)) {
+.dotActive .dotBar:not(:has(.progress)) {
   background: #fff;
 }
 
@@ -237,6 +237,17 @@
   }
   .title {
     max-width: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .actions > * {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .arrow {
+    width: 44px;
+    height: 44px;
   }
 }
 

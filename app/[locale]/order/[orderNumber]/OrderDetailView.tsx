@@ -6,6 +6,7 @@ import styles from './order.module.css';
 import { useStore } from '@/lib/store';
 import { Price } from '@/components/ui/Price';
 import { Button } from '@/components/ui/Button';
+import { ProductImage } from '@/components/ui/ProductImage';
 import Link from 'next/link';
 import {
   CheckCircle2,
@@ -121,8 +122,8 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({ orderNumber, l
         </div>
         <p className={styles.orderSubtitle}>
           {locale === 'ru'
-            ? 'Спасибо за покупку в VOLT STORE! Мы отправили детали заказа на ваш номер и уже готовим товары к отправке.'
-            : 'Thank you for shopping with VOLT STORE! We have sent order details and are preparing your package.'}
+            ? 'Спасибо за покупку в VOLT STORE! Заказ передан менеджеру. Сохраните ссылку на эту страницу — по ней можно в любой момент проверить статус заказа.'
+            : 'Thank you for shopping with VOLT STORE! Your order has been passed to our manager. Save the link to this page to check the order status at any time.'}
         </p>
       </div>
 
@@ -248,7 +249,10 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({ orderNumber, l
         <div className={styles.itemList}>
           {order.items.map((item) => (
             <div key={item.id} className={styles.orderItemRow}>
-              <img src={item.image} alt={item.title[locale] || item.title.ru} className={styles.orderItemImg} />
+              {/* Decorative: the title is right next to it */}
+              <span className={styles.orderItemImg}>
+                <ProductImage images={[item.image]} alt="" sizes="64px" />
+              </span>
               <div>
                 <div style={{ fontWeight: 600 }}>{item.title[locale] || item.title.ru}</div>
                 <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>

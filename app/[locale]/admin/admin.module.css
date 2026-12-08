@@ -131,7 +131,7 @@
   color: var(--success);
   font-size: 0.9375rem;
   font-weight: 500;
-  animation: noticeIn 300ms var(--ease-out);
+  animation: noticeIn var(--dur-enter) var(--ease-out);
 }
 
 .noticeError {
@@ -496,7 +496,7 @@
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  animation: fade 200ms var(--ease-out);
+  animation: fade var(--dur-fade) var(--ease-out);
 }
 
 .modalBox {
@@ -511,7 +511,7 @@
   flex-direction: column;
   gap: 1.5rem;
   box-shadow: var(--shadow-pop);
-  animation: pop 320ms var(--ease-out);
+  animation: pop var(--dur-enter) var(--ease-out);
 }
 
 .modalHead {

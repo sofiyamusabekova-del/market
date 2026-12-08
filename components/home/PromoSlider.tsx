@@ -2,11 +2,13 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
+import { buttonClassName } from '@/components/ui/Button';
 import styles from './PromoSlider.module.css';
 import { Product } from '@/types';
 import { Locale, formatPrice } from '@/lib/i18n';
 import { useStore } from '@/lib/store';
+import { ProductImage } from '@/components/ui/ProductImage';
 
 interface PromoSliderProps {
   products: Product[];
@@ -70,6 +72,7 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({ products, locale }) =>
               aria-roledescription="slide"
               aria-label={`${i + 1} / ${count}`}
               aria-hidden={!active}
+              inert={!active}
             >
               <div className={styles.copy}>
                 {p.discountPercent ? (
@@ -84,22 +87,25 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({ products, locale }) =>
                   )}
                 </div>
                 <div className={styles.actions}>
+                  <Link
+                    href={`/${locale}/product/${p.slug}`}
+                    className={buttonClassName({ variant: 'inverse', size: 'lg' })}
+                  >
+                    {ru ? 'Смотреть предложение' : 'View offer'}
+                    <ArrowRight size={18} aria-hidden="true" />
+                  </Link>
                   <button
                     type="button"
-                    className={styles.buy}
+                    className={styles.more}
                     onClick={() => addToCart(p, 1)}
                     disabled={!p.inStock}
-                    tabIndex={active ? 0 : -1}
                   >
-                    {ru ? 'В корзину' : 'Add to bag'}
+                    {p.inStock ? (ru ? 'В корзину' : 'Add to bag') : ru ? 'Нет в наличии' : 'Out of stock'}
                   </button>
-                  <Link href={`/${locale}/product/${p.slug}`} className={styles.more} tabIndex={active ? 0 : -1}>
-                    {ru ? 'Подробнее' : 'Learn more'}
-                  </Link>
                 </div>
               </div>
               <div className={styles.visual}>
-                <img src={p.images[0]} alt={title} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />
+                <ProductImage images={p.images} alt={title} sizes="(max-width: 900px) 100vw, 50vw" />
               </div>
             </div>
           );
@@ -118,7 +124,10 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({ products, locale }) =>
                 aria-label={`${ru ? 'Слайд' : 'Slide'} ${i + 1}`}
                 aria-current={i === index}
               >
-                {i === index && !paused && <span className={styles.progress} key={index} />}
+                {/* The button is the 44px touch area; the bar inside is what you see */}
+                <span className={styles.dotBar}>
+                  {i === index && !paused && <span className={styles.progress} key={index} />}
+                </span>
               </button>
             ))}
           </div>

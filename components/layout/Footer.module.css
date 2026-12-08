@@ -1,43 +1,48 @@
 .footer {
   background: var(--bg-secondary);
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
 }
 
 .main {
   display: grid;
-  grid-template-columns: 1.6fr repeat(3, 1fr);
+  grid-template-columns: 1.3fr 1fr 1fr 1.35fr;
   gap: 3rem;
   padding-top: clamp(3.5rem, 6vw, 5rem);
   padding-bottom: 3rem;
 }
 
 .logo {
-  font-family: var(--font-display);
-  font-size: 1.35rem;
-  font-weight: 500;
-  letter-spacing: -0.04em;
-  color: var(--text-primary);
-}
-
-.logo span {
-  font-weight: 800;
+  font-size: 1.25rem;
 }
 
 .tagline {
   margin-top: 1rem;
   max-width: 34ch;
-  line-height: 1.6;
+  line-height: var(--lh-body, 1.6);
+}
+
+.socials {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-top: 1.25rem;
 }
 
 .colTitle {
   font-family: var(--font-sans);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
+  line-height: 1.4;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-primary);
   margin-bottom: 1.1rem;
+}
+
+.colTitleGap {
+  margin-top: 2rem;
 }
 
 .col ul {
@@ -63,13 +68,39 @@
   text-underline-offset: 0.2em;
 }
 
+.contacts li {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 0.6rem;
+  align-items: start;
+}
+
+.contacts svg {
+  margin-top: 0.15em;
+  color: var(--text-muted);
+}
+
+.contacts a,
+.contacts span {
+  overflow-wrap: anywhere;
+}
+
+/* Phone and e-mail are the links people tap most: keep them at least 24px tall */
+.contacts a {
+  display: inline-block;
+  min-height: 24px;
+  padding-block: 0.1rem;
+}
+
+.hours {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
 .strong {
   color: var(--text-primary);
   font-weight: 600;
-}
-
-.muted {
-  color: var(--text-muted);
 }
 
 .bottom {
@@ -80,7 +111,7 @@
   padding-top: 1.5rem;
   padding-bottom: 2rem;
   border-top: 1px solid var(--border-subtle);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
 }
 
 @media (max-width: 960px) {

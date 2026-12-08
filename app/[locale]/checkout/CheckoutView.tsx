@@ -1,60 +1,74 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Locale } from '@/lib/i18n';
 import styles from './checkout.module.css';
 import { useStore, CustomerInfo } from '@/lib/store';
-import { DELIVERY_FEES, getDeliveryFee } from '@/lib/delivery';
+import { DELIVERY_FEES, DeliveryMethod, getDeliveryFee } from '@/lib/delivery';
 import { useTelegram } from '@/lib/telegram-context';
+import { storeInfo } from '@/lib/store-info';
+import { pluralRu } from '@/lib/plural';
 import { Price } from '@/components/ui/Price';
 import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { CartNotice } from '@/components/cart/CartNotice';
+import { useFreshCart } from '@/components/cart/useFreshCart';
+import { showToast } from '@/components/ui/Toaster';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import {
-  Truck,
-  CreditCard,
-  User,
-  MapPin,
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  Lock,
-  X,
-  Sparkles,
-} from 'lucide-react';
+import { ProductImage } from '@/components/ui/ProductImage';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Lock, X, ShoppingBag, CreditCard } from 'lucide-react';
 
 interface CheckoutViewProps {
   locale: Locale;
 }
 
+type PaymentMethod = CustomerInfo['paymentMethod'];
+type Field = 'fullName' | 'phone' | 'email' | 'city' | 'address' | 'terms';
+
+const CITIES = [
+  { value: 'Ташкент', en: 'Tashkent' },
+  { value: 'Самарканд', en: 'Samarkand' },
+  { value: 'Бухара', en: 'Bukhara' },
+  { value: 'Андижан', en: 'Andijan' },
+  { value: 'Фергана', en: 'Fergana' },
+];
+
 export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
+  const ru = locale === 'ru';
   const router = useRouter();
-  const { cart, totalAmount, subtotal, discountTotal, createOrder, updateOrderStatus } = useStore();
+  const { cart, totalAmount, subtotal, discountTotal, createOrder, updateOrderStatus, mounted } = useStore();
   const { isTelegram, user: tgUser, backButton, hapticFeedback } = useTelegram();
+  const { changes, recheck } = useFreshCart();
 
   const [fullName, setFullName] = useState(tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') : '');
   const [phone, setPhone] = useState('+998 ');
   const [email, setEmail] = useState('');
   const [city, setCity] = useState('Ташкент');
   const [address, setAddress] = useState('');
-  const [deliveryMethod, setDeliveryMethod] = useState<'courier' | 'pickup' | 'express'>('courier');
-  const [paymentMethod, setPaymentMethod] = useState<'test_card' | 'payme' | 'click' | 'stripe' | 'cash'>('test_card');
+  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('courier');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('test_card');
   const [notes, setNotes] = useState('');
+  const [acceptTerms, setAcceptTerms] = useState(false);
 
-  const [errors, setErrors] = useState<{ [key: string]: string }>({});
+  const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
+  const [submitted, setSubmitted] = useState(false);
   const [showTestModal, setShowTestModal] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [acceptTerms, setAcceptTerms] = useState(false);
+  // A ref, not state: two fast clicks happen before React re-renders the disabled button
+  const inFlight = useRef(false);
+  const submitBtnRef = useRef<HTMLButtonElement>(null);
+  const confirmBtnRef = useRef<HTMLButtonElement>(null);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (tgUser) {
       const name = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ');
       if (name) setFullName((prev) => prev || name);
     }
   }, [tgUser]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!isTelegram) return;
     backButton.show();
     const unsub = backButton.onClick(() => {
@@ -67,72 +81,115 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
     };
   }, [isTelegram, backButton, hapticFeedback, router, locale]);
 
-  // Delivery costs
+  // Test payment dialog: focus in, Escape closes, focus back to the submit button
+  useEffect(() => {
+    if (!showTestModal) return;
+    confirmBtnRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !inFlight.current) setShowTestModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    const submitBtn = submitBtnRef.current;
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+      submitBtn?.focus();
+    };
+  }, [showTestModal]);
+
   const deliveryFee = getDeliveryFee(deliveryMethod);
   const finalOrderTotal = totalAmount + deliveryFee;
+  const itemCount = cart.reduce((c, i) => c + i.quantity, 0);
+  const unavailable = cart.filter((i) => i.product.inStock === false);
 
-  if (cart.length === 0) {
+  if (!mounted) {
     return (
       <div className={`container ${styles.checkoutContainer}`}>
-        <div style={{ textAlign: 'center', padding: '5rem 1rem' }}>
-          <h2>{locale === 'ru' ? 'Ваша корзина пуста' : 'Your cart is empty'}</h2>
-          <p style={{ color: 'var(--text-secondary)', margin: '1rem 0 2rem' }}>
-            {locale === 'ru'
-              ? 'Для оформления заказа добавьте товары из каталога.'
-              : 'Add products from the catalog to proceed with your order.'}
-          </p>
-          <Link href={`/${locale}/catalog`}>
-            <Button variant="primary" size="md">
-              <ArrowLeft size={16} />
-              <span>{locale === 'ru' ? 'Вернуться в каталог' : 'Go to Catalog'}</span>
-            </Button>
-          </Link>
+        <div className="skeleton" style={{ height: 56, width: 320, marginBottom: 32 }} />
+        <div className={styles.checkoutLayout}>
+          <div className="skeleton" style={{ height: 480, borderRadius: 28 }} />
+          <div className="skeleton" style={{ height: 420, borderRadius: 28 }} />
         </div>
       </div>
     );
   }
 
-  const validate = () => {
-    const errs: { [key: string]: string } = {};
-    if (!fullName.trim() || fullName.trim().length < 2) {
-      errs.fullName = locale === 'ru' ? 'Укажите ваше имя' : 'Please provide your name';
+  if (cart.length === 0) {
+    return (
+      <div className={`container ${styles.checkoutContainer}`}>
+        <EmptyState
+          icon={<ShoppingBag size={26} strokeWidth={1.5} />}
+          title={ru ? 'Корзина пуста' : 'Your bag is empty'}
+          text={ru ? 'Чтобы оформить заказ, добавьте товары из каталога.' : 'Add products from the catalog to place an order.'}
+          actionHref={`/${locale}/catalog`}
+          actionLabel={ru ? 'Перейти в каталог' : 'Browse catalog'}
+        />
+      </div>
+    );
+  }
+
+  // Same rules as the server (lib/order-api.ts), with messages for people
+  const allErrors: Partial<Record<Field, string>> = {};
+  if (fullName.trim().length < 2) allErrors.fullName = ru ? 'Укажите имя и фамилию' : 'Enter your full name';
+  if (phone.replace(/\D/g, '').length < 9)
+    allErrors.phone = ru ? 'Укажите номер полностью, например +998 90 123 45 67' : 'Enter the full number, e.g. +998 90 123 45 67';
+  if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+    allErrors.email = ru ? 'Проверьте адрес почты, например name@mail.uz' : 'Check the email, e.g. name@mail.uz';
+  if (deliveryMethod === 'express' && city !== 'Ташкент')
+    allErrors.city = ru ? 'Экспресс-доставка работает только по Ташкенту' : 'Express delivery is available in Tashkent only';
+  if (deliveryMethod !== 'pickup' && address.trim().length < 5)
+    allErrors.address = ru ? 'Укажите улицу, дом и квартиру' : 'Enter street, building and apartment';
+  if (!acceptTerms) allErrors.terms = ru ? 'Подтвердите согласие с условиями' : 'Please accept the terms';
+
+  const errorFor = (f: Field) => (submitted || touched[f] ? allErrors[f] : undefined);
+  const blur = (f: Field) => () => setTouched((t) => ({ ...t, [f]: true }));
+  const fieldProps = (f: Field) => ({
+    id: `co-${f}`,
+    'aria-invalid': errorFor(f) ? true : undefined,
+    'aria-describedby': errorFor(f) ? `co-${f}-error` : undefined,
+    onBlur: blur(f),
+  });
+  const errorText = (f: Field) =>
+    errorFor(f) ? (
+      <span id={`co-${f}-error`} className={styles.errorText}>
+        {errorFor(f)}
+      </span>
+    ) : null;
+
+  const handleStartCheckout = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitted(true);
+    setSubmitError('');
+    const firstInvalid = (['fullName', 'phone', 'email', 'city', 'address', 'terms'] as Field[]).find((f) => allErrors[f]);
+    if (firstInvalid) {
+      document.getElementById(`co-${firstInvalid}`)?.focus();
+      return;
     }
-    if (!phone.trim() || phone.replace(/\D/g, '').length < 9) {
-      errs.phone = locale === 'ru' ? 'Укажите корректный номер телефона' : 'Valid phone number required';
-    }
-    if (deliveryMethod !== 'pickup' && (!address.trim() || address.trim().length < 5)) {
-      errs.address = locale === 'ru' ? 'Укажите полный адрес доставки' : 'Please specify a full delivery address';
-    }
-    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      errs.email = locale === 'ru' ? 'Некорректный email' : 'Invalid email address';
-    }
-    if (!acceptTerms) {
-      errs.terms = locale === 'ru' ? 'Необходимо согласие с условиями' : 'You must accept the terms';
-    }
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
+    if (unavailable.length > 0 || inFlight.current) return;
+    if (paymentMethod === 'test_card') setShowTestModal(true);
+    else executeOrderCreation();
   };
 
-  const handleStartCheckout = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitError('');
-    if (!validate()) return;
-
-    if (paymentMethod === 'test_card') {
-      setShowTestModal(true);
-    } else {
-      executeOrderCreation();
-    }
+  const failOrder = (message: string) => {
+    inFlight.current = false;
+    setIsProcessing(false);
+    setShowTestModal(false);
+    setSubmitError(message);
+    showToast({ kind: 'error', title: { ru: 'Заказ не оформлен', en: 'Order not placed' }, text: { ru: message, en: message } });
   };
 
   const executeOrderCreation = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setIsProcessing(true);
     const customer: CustomerInfo = {
-      fullName,
-      phone,
-      email,
+      fullName: fullName.trim(),
+      phone: phone.trim(),
+      email: email.trim(),
       city,
-      address: deliveryMethod === 'pickup' ? 'Самовывоз из шоурума (Ташкент, ул. Амира Темура, 42)' : address,
+      // TODO(owner): pickup address comes from lib/store-info.ts (the site had two different addresses)
+      address: deliveryMethod === 'pickup' ? `Самовывоз из шоурума (${storeInfo.address.ru})` : address.trim(),
       deliveryMethod,
       paymentMethod,
       notes,
@@ -153,30 +210,48 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
       data = null;
     }
 
-    // Заказ создаёт только сервер (он же считает цены и остатки) — без него заказ не оформляем.
+    // Only the server creates orders (it computes prices and stock). The cart is kept on any error.
     if (!data?.success || !data.order) {
-      setIsProcessing(false);
-      setShowTestModal(false);
-      setSubmitError(
-        data?.error ||
-          (locale === 'ru'
-            ? 'Не удалось оформить заказ. Проверьте соединение и попробуйте ещё раз.'
-            : 'Could not place the order. Check your connection and try again.')
-      );
+      const raw: string = data?.error || '';
+      if (/stock|available/i.test(raw)) {
+        recheck();
+        failOrder(
+          ru
+            ? 'Некоторых товаров уже нет в нужном количестве. Мы обновили корзину — проверьте её и попробуйте снова.'
+            : 'Some items are no longer available in that quantity. We updated your bag — check it and try again.'
+        );
+      } else if (!data) {
+        failOrder(
+          ru
+            ? 'Не удалось связаться с сервером. Проверьте интернет и попробуйте ещё раз — корзина сохранена.'
+            : 'Could not reach the server. Check your connection and try again — your bag is saved.'
+        );
+      } else {
+        failOrder(
+          ru
+            ? 'Не удалось оформить заказ. Проверьте данные и попробуйте ещё раз — корзина сохранена.'
+            : `Could not place the order${raw ? `: ${raw}` : ''}. Your bag is saved.`
+        );
+      }
       return;
     }
 
     const serverOrder = data.order;
     const orderNumber: string = serverOrder.orderNumber;
     createOrder(customer, serverOrder);
+    showToast({
+      kind: 'success',
+      title: { ru: 'Заказ оформлен', en: 'Order placed' },
+      text: { ru: `Номер заказа ${orderNumber}`, en: `Order number ${orderNumber}` },
+    });
 
-    // Оплата наличными — без онлайн-шлюза
+    // Cash on delivery: no online gateway
     if (paymentMethod === 'cash') {
       router.push(`/${locale}/order/${orderNumber}`);
       return;
     }
 
-    // Онлайн-оплата: сервер сам берёт сумму из заказа и подтверждает оплату.
+    // Online payment: the server takes the amount from the order and confirms the payment
     try {
       const initRes = await fetch('/api/payments/init', {
         method: 'POST',
@@ -202,466 +277,404 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({ locale }) => {
     router.push(`/${locale}/order/${orderNumber}`);
   };
 
+  const deliveryOptions: { id: DeliveryMethod; label: string; desc: string }[] = [
+    {
+      id: 'courier',
+      label: ru ? 'Курьером' : 'Courier',
+      desc: ru
+        ? 'По Ташкенту — день в день при заказе до 16:00, по регионам — 24–48 часов'
+        : 'Same day in Tashkent for orders before 16:00, 24–48 hours to regions',
+    },
+    {
+      id: 'express',
+      label: ru ? 'Экспресс по Ташкенту' : 'Express in Tashkent',
+      // TODO(owner): confirm the express time; it is the only place on the site that names it
+      desc: ru ? 'Только по Ташкенту, в течение 2–3 часов' : 'Tashkent only, within 2–3 hours',
+    },
+    {
+      id: 'pickup',
+      label: ru ? 'Самовывоз из шоурума' : 'Showroom pickup',
+      desc: `${storeInfo.address[locale]} · ${storeInfo.hours.showroom[locale]}`,
+    },
+  ];
+
+  const paymentOptions: { id: PaymentMethod; label: string; desc: string }[] = [
+    {
+      id: 'test_card',
+      label: ru ? 'Банковская карта (тестовый режим)' : 'Bank card (test mode)',
+      desc: ru ? 'Uzcard, Humo, Visa. Деньги не списываются' : 'Uzcard, Humo, Visa. No money is charged',
+    },
+    { id: 'payme', label: 'Payme', desc: ru ? 'Приложение Payme или карта Uzcard / Humo' : 'Payme app or Uzcard / Humo card' },
+    { id: 'click', label: 'Click', desc: ru ? 'Приложение Click или QR-код' : 'Click app or QR code' },
+    {
+      id: 'stripe',
+      label: ru ? 'Международная карта' : 'International card',
+      desc: ru ? 'Visa, Mastercard, Apple Pay через Stripe' : 'Visa, Mastercard, Apple Pay via Stripe',
+    },
+    {
+      id: 'cash',
+      label: ru ? 'При получении' : 'On delivery',
+      desc: ru ? 'Наличными или картой курьеру после осмотра' : 'Cash or card to the courier after inspection',
+    },
+  ];
+
+  const errorCount = submitted ? Object.keys(allErrors).length : 0;
+
   return (
     <div className={`container ${styles.checkoutContainer}`}>
-      <div style={{ marginBottom: '1.5rem' }}>
-        <Link href={`/${locale}/cart`} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '0.9rem' }}>
-          <ArrowLeft size={16} />
-          <span>{locale === 'ru' ? 'Назад в корзину' : 'Back to Cart'}</span>
-        </Link>
-      </div>
+      <Link href={`/${locale}/cart`} className={styles.backLink}>
+        <ArrowLeft size={16} aria-hidden="true" />
+        <span>{ru ? 'Назад в корзину' : 'Back to bag'}</span>
+      </Link>
 
-      <h1 className={styles.checkoutHeading}>
-        {locale === 'ru' ? 'Оформление заказа' : 'Checkout'}
-      </h1>
+      <h1 className={styles.checkoutHeading}>{ru ? 'Оформление заказа' : 'Checkout'}</h1>
 
-      <form onSubmit={handleStartCheckout} className={styles.checkoutLayout}>
-        {/* Left column: Contact, Delivery, Payment */}
+      <CartNotice changes={changes} locale={locale} />
+
+      <form onSubmit={handleStartCheckout} className={styles.checkoutLayout} noValidate>
         <div className={styles.formSection}>
-          {/* Step 1: Contact info */}
-          <div className={styles.sectionBlock}>
-            <h2 className={styles.sectionTitle}>
-              <span className={styles.sectionNumber}>1</span>
-              <span>{locale === 'ru' ? 'Контактные данные' : 'Contact Information'}</span>
-            </h2>
+          {/* Step 1: Contact */}
+          <fieldset className={styles.sectionBlock}>
+            <legend className={styles.sectionTitle}>
+              <span className={styles.sectionNumber} aria-hidden="true">1</span>
+              <span>{ru ? 'Контактные данные' : 'Contact details'}</span>
+            </legend>
 
             <div className={styles.formGrid}>
               <div className={styles.inputGroup}>
-                <label className={styles.label}>
-                  {locale === 'ru' ? 'Имя и фамилия *' : 'Full Name *'}
+                <label className={styles.label} htmlFor="co-fullName">
+                  {ru ? 'Имя и фамилия' : 'Full name'} <span className={styles.req} aria-hidden="true">*</span>
                 </label>
                 <input
+                  {...fieldProps('fullName')}
                   type="text"
-                  placeholder={locale === 'ru' ? 'Иван Иванов' : 'John Doe'}
+                  autoComplete="name"
+                  required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   className={styles.input}
                 />
-                {errors.fullName && <span className={styles.errorText}>{errors.fullName}</span>}
+                {errorText('fullName')}
               </div>
 
               <div className={styles.inputGroup}>
-                <label className={styles.label}>
-                  {locale === 'ru' ? 'Номер телефона *' : 'Phone Number *'}
+                <label className={styles.label} htmlFor="co-phone">
+                  {ru ? 'Телефон' : 'Phone'} <span className={styles.req} aria-hidden="true">*</span>
                 </label>
                 <input
+                  {...fieldProps('phone')}
                   type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  required
                   placeholder="+998 90 123 45 67"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   className={styles.input}
                 />
-                {errors.phone && <span className={styles.errorText}>{errors.phone}</span>}
+                {errorText('phone')}
               </div>
 
               <div className={styles.inputGroupFull}>
-                <label className={styles.label}>
-                  {locale === 'ru' ? 'Электронная почта' : 'Email Address'}
+                <label className={styles.label} htmlFor="co-email">
+                  {ru ? 'Электронная почта' : 'Email'} <span className={styles.optional}>{ru ? '— необязательно' : '— optional'}</span>
                 </label>
                 <input
+                  {...fieldProps('email')}
                   type="email"
-                  placeholder="client@example.com"
+                  inputMode="email"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className={styles.input}
                 />
-                {errors.email && <span className={styles.errorText}>{errors.email}</span>}
+                {errorText('email')}
               </div>
             </div>
-          </div>
+          </fieldset>
 
-          {/* Step 2: Delivery method */}
-          <div className={styles.sectionBlock}>
-            <h2 className={styles.sectionTitle}>
-              <span className={styles.sectionNumber}>2</span>
-              <span>{locale === 'ru' ? 'Способ доставки' : 'Delivery Method'}</span>
-            </h2>
+          {/* Step 2: Delivery */}
+          <fieldset className={styles.sectionBlock}>
+            <legend className={styles.sectionTitle}>
+              <span className={styles.sectionNumber} aria-hidden="true">2</span>
+              <span>{ru ? 'Доставка' : 'Delivery'}</span>
+            </legend>
 
-            <div className={styles.optionsGrid}>
-              <div
-                className={`${styles.optionCard} ${deliveryMethod === 'courier' ? styles.optionCardActive : ''}`}
-                onClick={() => setDeliveryMethod('courier')}
-              >
-                <div className={styles.optionLeft}>
-                  <div className={styles.radioCircle}>
-                    {deliveryMethod === 'courier' && <div className={styles.radioDot} />}
-                  </div>
-                  <div>
-                    <div className={styles.optionLabel}>
-                      {locale === 'ru' ? 'Стандартная доставка курьером' : 'Standard Courier'}
-                    </div>
-                    <div className={styles.optionDesc}>
-                      {locale === 'ru' ? 'До двери завтра в течение дня' : 'Next-day delivery to your doorstep'}
-                    </div>
-                  </div>
-                </div>
-                <div className={styles.optionPrice}>
-                  <Price amount={DELIVERY_FEES.courier} locale={locale} size="sm" />
-                </div>
-              </div>
-
-              <div
-                className={`${styles.optionCard} ${deliveryMethod === 'express' ? styles.optionCardActive : ''}`}
-                onClick={() => setDeliveryMethod('express')}
-              >
-                <div className={styles.optionLeft}>
-                  <div className={styles.radioCircle}>
-                    {deliveryMethod === 'express' && <div className={styles.radioDot} />}
-                  </div>
-                  <div>
-                    <div className={styles.optionLabel}>
-                      {locale === 'ru' ? 'Срочная экспресс-доставка (2–3 часа)' : 'Express 2-3h Delivery'}
-                    </div>
-                    <div className={styles.optionDesc}>
-                      {locale === 'ru' ? 'Только по Ташкенту, в течение 3 часов' : 'Available in Tashkent within 3 hours'}
-                    </div>
-                  </div>
-                </div>
-                <div className={styles.optionPrice}>
-                  <Price amount={DELIVERY_FEES.express} locale={locale} size="sm" />
-                </div>
-              </div>
-
-              <div
-                className={`${styles.optionCard} ${deliveryMethod === 'pickup' ? styles.optionCardActive : ''}`}
-                onClick={() => setDeliveryMethod('pickup')}
-              >
-                <div className={styles.optionLeft}>
-                  <div className={styles.radioCircle}>
-                    {deliveryMethod === 'pickup' && <div className={styles.radioDot} />}
-                  </div>
-                  <div>
-                    <div className={styles.optionLabel}>
-                      {locale === 'ru' ? 'Самовывоз из флагманского магазина' : 'Showroom Pickup'}
-                    </div>
-                    <div className={styles.optionDesc}>
-                      {locale === 'ru' ? 'Ташкент, ул. Амира Темура, 42 (Бесплатно)' : 'Tashkent, Amir Temur 42 (Free)'}
-                    </div>
-                  </div>
-                </div>
-                <div className={styles.optionPrice} style={{ color: 'var(--success)' }}>
-                  {locale === 'ru' ? 'Бесплатно' : 'Free'}
-                </div>
-              </div>
+            <div className={styles.optionsGrid} role="radiogroup" aria-label={ru ? 'Способ доставки' : 'Delivery method'}>
+              {deliveryOptions.map((o) => {
+                const fee = DELIVERY_FEES[o.id];
+                return (
+                  <label key={o.id} className={`${styles.optionCard} ${deliveryMethod === o.id ? styles.optionCardActive : ''}`}>
+                    <input
+                      type="radio"
+                      name="delivery"
+                      value={o.id}
+                      checked={deliveryMethod === o.id}
+                      onChange={() => setDeliveryMethod(o.id)}
+                      className={styles.radioInput}
+                    />
+                    <span className={styles.radioCircle} aria-hidden="true" />
+                    <span className={styles.optionText}>
+                      <span className={styles.optionLabel}>{o.label}</span>
+                      <span className={styles.optionDesc}>{o.desc}</span>
+                    </span>
+                    <span className={`${styles.optionPrice} ${fee === 0 ? styles.optionFree : ''}`}>
+                      {fee === 0 ? (ru ? 'Бесплатно' : 'Free') : <Price amount={fee} locale={locale} size="sm" />}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
 
             {deliveryMethod !== 'pickup' && (
-              <div className={styles.formGrid} style={{ marginTop: '0.5rem' }}>
+              <div className={styles.formGrid}>
                 <div className={styles.inputGroup}>
-                  <label className={styles.label}>{locale === 'ru' ? 'Город' : 'City'}</label>
-                  <select
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    className={styles.select}
-                  >
-                    <option value="Ташкент">Ташкент / Tashkent</option>
-                    <option value="Самарканд">Самарканд / Samarkand</option>
-                    <option value="Бухара">Бухара / Bukhara</option>
-                    <option value="Андижан">Андижан / Andijan</option>
-                    <option value="Фергана">Фергана / Fergana</option>
+                  <label className={styles.label} htmlFor="co-city">
+                    {ru ? 'Город' : 'City'}
+                  </label>
+                  <select {...fieldProps('city')} value={city} onChange={(e) => setCity(e.target.value)} className={styles.select}>
+                    {CITIES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {ru ? c.value : c.en}
+                      </option>
+                    ))}
                   </select>
+                  {errorText('city')}
                 </div>
 
                 <div className={styles.inputGroupFull}>
-                  <label className={styles.label}>
-                    {locale === 'ru' ? 'Адрес доставки (улица, дом, кв.) *' : 'Delivery Address *'}
+                  <label className={styles.label} htmlFor="co-address">
+                    {ru ? 'Адрес: улица, дом, квартира' : 'Address: street, building, apartment'}{' '}
+                    <span className={styles.req} aria-hidden="true">*</span>
                   </label>
                   <input
+                    {...fieldProps('address')}
                     type="text"
-                    placeholder={locale === 'ru' ? 'ул. Шахрисабз, дом 15, кв. 4' : 'Amir Temur St. 15, Apt 4'}
+                    autoComplete="street-address"
+                    required
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     className={styles.input}
                   />
-                  {errors.address && <span className={styles.errorText}>{errors.address}</span>}
+                  {errorText('address')}
                 </div>
               </div>
             )}
-          </div>
+          </fieldset>
 
-          {/* Step 3: Payment method */}
-          <div className={styles.sectionBlock}>
-            <h2 className={styles.sectionTitle}>
-              <span className={styles.sectionNumber}>3</span>
-              <span>{locale === 'ru' ? 'Способ оплаты' : 'Payment Method'}</span>
-            </h2>
+          {/* Step 3: Payment */}
+          <fieldset className={styles.sectionBlock}>
+            <legend className={styles.sectionTitle}>
+              <span className={styles.sectionNumber} aria-hidden="true">3</span>
+              <span>{ru ? 'Оплата' : 'Payment'}</span>
+            </legend>
 
-            <div className={styles.optionsGrid}>
-              <div
-                className={`${styles.optionCard} ${paymentMethod === 'test_card' ? styles.optionCardActive : ''}`}
-                onClick={() => setPaymentMethod('test_card')}
-              >
-                <div className={styles.optionLeft}>
-                  <div className={styles.radioCircle}>
-                    {paymentMethod === 'test_card' && <div className={styles.radioDot} />}
-                  </div>
-                  <div>
-                    <div className={styles.optionLabel}>
-                      {locale === 'ru' ? 'Онлайн-карта (Тестовый шлюз)' : 'Online Card (Demo Sandbox)'}
-                    </div>
-                    <div className={styles.optionDesc}>
-                      {locale === 'ru' ? 'Мгновенная симуляция с чеком и вебхуком (Uzcard / Humo / Visa)' : 'Instant payment simulation with receipt'}
-                    </div>
-                  </div>
-                </div>
-                <CreditCard size={20} color="var(--accent-cyan)" />
-              </div>
-
-              <div
-                className={`${styles.optionCard} ${paymentMethod === 'payme' ? styles.optionCardActive : ''}`}
-                onClick={() => setPaymentMethod('payme')}
-              >
-                <div className={styles.optionLeft}>
-                  <div className={styles.radioCircle}>
-                    {paymentMethod === 'payme' && <div className={styles.radioDot} />}
-                  </div>
-                  <div>
-                    <div className={styles.optionLabel}>Payme</div>
-                    <div className={styles.optionDesc}>
-                      {locale === 'ru' ? 'Оплата через приложение Payme или карты Uzcard / Humo' : 'Pay via Payme app or Uzcard / Humo'}
-                    </div>
-                  </div>
-                </div>
-                <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#00cccc' }}>PAYME</span>
-              </div>
-
-              <div
-                className={`${styles.optionCard} ${paymentMethod === 'click' ? styles.optionCardActive : ''}`}
-                onClick={() => setPaymentMethod('click')}
-              >
-                <div className={styles.optionLeft}>
-                  <div className={styles.radioCircle}>
-                    {paymentMethod === 'click' && <div className={styles.radioDot} />}
-                  </div>
-                  <div>
-                    <div className={styles.optionLabel}>Click Up</div>
-                    <div className={styles.optionDesc}>
-                      {locale === 'ru' ? 'Оплата через Click Evolution, USSD или QR-код' : 'Pay via Click Evolution or QR'}
-                    </div>
-                  </div>
-                </div>
-                <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#0070ba' }}>CLICK</span>
-              </div>
-
-              <div
-                className={`${styles.optionCard} ${paymentMethod === 'stripe' ? styles.optionCardActive : ''}`}
-                onClick={() => setPaymentMethod('stripe')}
-              >
-                <div className={styles.optionLeft}>
-                  <div className={styles.radioCircle}>
-                    {paymentMethod === 'stripe' && <div className={styles.radioDot} />}
-                  </div>
-                  <div>
-                    <div className={styles.optionLabel}>Stripe / International Cards</div>
-                    <div className={styles.optionDesc}>
-                      {locale === 'ru' ? 'Международные карты Visa, Mastercard, Apple Pay' : 'Global Visa, Mastercard, Apple Pay'}
-                    </div>
-                  </div>
-                </div>
-                <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#6366f1' }}>STRIPE</span>
-              </div>
-
-              <div
-                className={`${styles.optionCard} ${paymentMethod === 'cash' ? styles.optionCardActive : ''}`}
-                onClick={() => setPaymentMethod('cash')}
-              >
-                <div className={styles.optionLeft}>
-                  <div className={styles.radioCircle}>
-                    {paymentMethod === 'cash' && <div className={styles.radioDot} />}
-                  </div>
-                  <div>
-                    <div className={styles.optionLabel}>
-                      {locale === 'ru' ? 'Оплата при получении' : 'Cash / Terminal on Delivery'}
-                    </div>
-                    <div className={styles.optionDesc}>
-                      {locale === 'ru' ? 'Наличными или картой курьеру при осмотре' : 'Pay in cash or terminal after inspecting goods'}
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <div className={styles.optionsGrid} role="radiogroup" aria-label={ru ? 'Способ оплаты' : 'Payment method'}>
+              {paymentOptions.map((o) => (
+                <label key={o.id} className={`${styles.optionCard} ${paymentMethod === o.id ? styles.optionCardActive : ''}`}>
+                  <input
+                    type="radio"
+                    name="payment"
+                    value={o.id}
+                    checked={paymentMethod === o.id}
+                    onChange={() => setPaymentMethod(o.id)}
+                    className={styles.radioInput}
+                  />
+                  <span className={styles.radioCircle} aria-hidden="true" />
+                  <span className={styles.optionText}>
+                    <span className={styles.optionLabel}>{o.label}</span>
+                    <span className={styles.optionDesc}>{o.desc}</span>
+                  </span>
+                </label>
+              ))}
             </div>
 
-            <div className={styles.inputGroupFull} style={{ marginTop: '0.75rem' }}>
-              <label className={styles.label}>{locale === 'ru' ? 'Комментарий к заказу' : 'Order Notes'}</label>
+            <div className={styles.inputGroupFull}>
+              <label className={styles.label} htmlFor="co-notes">
+                {ru ? 'Комментарий к заказу' : 'Order notes'} <span className={styles.optional}>{ru ? '— необязательно' : '— optional'}</span>
+              </label>
               <textarea
+                id="co-notes"
                 rows={2}
-                placeholder={locale === 'ru' ? 'Код домофона, удобное время звонка...' : 'Intercom code, preferred call time...'}
+                placeholder={ru ? 'Код домофона, удобное время звонка' : 'Intercom code, preferred call time'}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 className={styles.textarea}
               />
             </div>
-          </div>
+          </fieldset>
         </div>
 
-        {/* Right column: Order Summary */}
-        <div className={styles.summaryBox}>
-          <h2 className={styles.summaryTitle}>
-            {locale === 'ru' ? 'Ваш заказ' : 'Order Items'} ({cart.reduce((c, i) => c + i.quantity, 0)})
+        {/* Order summary */}
+        <aside className={styles.summaryBox} aria-labelledby="co-summary">
+          <h2 id="co-summary" className={styles.summaryTitle}>
+            {ru ? 'Ваш заказ' : 'Your order'}{' '}
+            <span className={styles.summaryCount}>
+              {itemCount} {ru ? pluralRu(itemCount, ['товар', 'товара', 'товаров']) : itemCount === 1 ? 'item' : 'items'}
+            </span>
           </h2>
 
-          <div className={styles.orderPreviewList}>
+          <ul className={styles.orderPreviewList}>
             {cart.map((item) => (
-              <div key={item.product.id} className={styles.orderPreviewItem}>
-                <span className={styles.previewName}>
-                  {item.product.title[locale] || item.product.title.ru}
-                  <span className={styles.previewQty}>× {item.quantity}</span>
+              <li key={item.product.id} className={styles.orderPreviewItem}>
+                <span className={styles.previewThumb}>
+                  <ProductImage images={item.product.images} alt="" sizes="48px" />
+                  <span className={styles.previewQty}>{item.quantity}</span>
                 </span>
+                <span className={styles.previewName}>{item.product.title[locale] || item.product.title.ru}</span>
                 <Price amount={item.product.price * item.quantity} locale={locale} size="sm" />
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
 
           <div className={styles.summaryRow}>
-            <span>{locale === 'ru' ? 'Товары' : 'Items'}</span>
+            <span>{ru ? 'Товары' : 'Items'}</span>
             <Price amount={subtotal} locale={locale} size="sm" />
           </div>
 
           {discountTotal > 0 && (
             <div className={styles.summaryRow}>
-              <span>{locale === 'ru' ? 'Скидка' : 'Discount'}</span>
-              <span style={{ color: 'var(--success)' }}>
-                - <Price amount={discountTotal} locale={locale} size="sm" />
+              <span>{ru ? 'Скидка' : 'Discount'}</span>
+              <span className={styles.discountValue}>
+                −<Price amount={discountTotal} locale={locale} size="sm" />
               </span>
             </div>
           )}
 
           <div className={styles.summaryRow}>
-            <span>{locale === 'ru' ? 'Доставка' : 'Delivery'}</span>
-            <span>{deliveryFee === 0 ? (locale === 'ru' ? 'Бесплатно' : 'Free') : <Price amount={deliveryFee} locale={locale} size="sm" />}</span>
+            <span>{ru ? 'Доставка' : 'Delivery'}</span>
+            <span>{deliveryFee === 0 ? (ru ? 'Бесплатно' : 'Free') : <Price amount={deliveryFee} locale={locale} size="sm" />}</span>
           </div>
 
           <div className={styles.totalRow}>
-            <span className={styles.totalLabel}>
-              {locale === 'ru' ? 'Итого к оплате:' : 'Total:'}
-            </span>
+            <span className={styles.totalLabel}>{ru ? 'Итого' : 'Total'}</span>
             <span className={styles.totalValue}>
               <Price amount={finalOrderTotal} locale={locale} size="lg" />
             </span>
           </div>
 
-          <div className={styles.testBanner}>
-            <AlertTriangle size={18} style={{ flexShrink: 0 }} />
-            <span>
-              {locale === 'ru'
-                ? 'Режим симуляции: реальные деньги не списываются.'
-                : 'Demo mode: test transactions only.'}
-            </span>
-          </div>
-
-          <label style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0.75rem 0', cursor: 'pointer' }}>
+          <div className={styles.checkboxRow}>
             <input
+              {...fieldProps('terms')}
               type="checkbox"
               checked={acceptTerms}
               onChange={(e) => setAcceptTerms(e.target.checked)}
-              style={{ marginTop: '3px' }}
             />
-            <span>
-              {locale === 'ru' ? 'Я принимаю ' : 'I accept the '}
-              <Link href={`/${locale}/terms`} target="_blank" style={{ color: 'var(--text-primary)', textDecoration: 'underline' }}>
-                {locale === 'ru' ? 'условия продажи' : 'terms of sale'}
+            <label htmlFor="co-terms">
+              {ru ? 'Я принимаю ' : 'I accept the '}
+              <Link href={`/${locale}/terms`} target="_blank">
+                {ru ? 'условия продажи' : 'terms of sale'}
               </Link>
-              {locale === 'ru' ? ' и ' : ' and '}
-              <Link href={`/${locale}/privacy`} target="_blank" style={{ color: 'var(--text-primary)', textDecoration: 'underline' }}>
-                {locale === 'ru' ? 'политику конфиденциальности' : 'privacy policy'}
+              {ru ? ' и ' : ' and '}
+              <Link href={`/${locale}/privacy`} target="_blank">
+                {ru ? 'политику конфиденциальности' : 'privacy policy'}
               </Link>
-            </span>
-          </label>
-          {errors.terms && <span className={styles.errorText} style={{ display: 'block', marginBottom: '0.5rem' }}>{errors.terms}</span>}
+            </label>
+          </div>
+          {errorText('terms')}
+
+          {errorCount > 0 && (
+            <p className={styles.errorSummary} role="alert">
+              {ru
+                ? `Проверьте форму: ${errorCount} ${pluralRu(errorCount, ['поле заполнено', 'поля заполнены', 'полей заполнены'])} неверно.`
+                : `Please fix ${errorCount} ${errorCount === 1 ? 'field' : 'fields'} above.`}
+            </p>
+          )}
+          {unavailable.length > 0 && (
+            <p className={styles.errorSummary} role="alert">
+              {ru ? 'В корзине есть товары, которых нет в наличии. ' : 'Your bag has out-of-stock items. '}
+              <Link href={`/${locale}/cart`}>{ru ? 'Перейти в корзину' : 'Go to bag'}</Link>
+            </p>
+          )}
           {submitError && (
-            <div role="alert" className={styles.errorText} style={{ display: 'block', marginBottom: '0.75rem' }}>
+            <p role="alert" className={styles.errorSummary}>
               {submitError}
-            </div>
+            </p>
           )}
 
-          <Button type="submit" variant="primary" size="lg" fullWidth disabled={isProcessing}>
-            <Lock size={18} />
+          <Button
+            ref={submitBtnRef}
+            type="submit"
+            variant="primary"
+            size="lg"
+            fullWidth
+            disabled={unavailable.length > 0}
+            loading={isProcessing}
+          >
+            {!isProcessing && <Lock size={18} aria-hidden="true" />}
             <span>
-              {isProcessing
-                ? locale === 'ru'
-                  ? 'Оформление заказа...'
-                  : 'Processing Order...'
-                : locale === 'ru'
-                ? 'Подтвердить заказ'
-                : 'Confirm & Place Order'}
+              {isProcessing ? (ru ? 'Оформляем заказ…' : 'Placing order…') : ru ? 'Подтвердить заказ' : 'Place order'}
             </span>
           </Button>
-        </div>
+
+          <p className={styles.testBanner}>
+            <AlertTriangle size={16} aria-hidden="true" />
+            <span>{ru ? 'Тестовый режим оплаты: реальные деньги не списываются.' : 'Payment test mode: no real money is charged.'}</span>
+          </p>
+        </aside>
       </form>
 
-      {/* Test Payment Modal */}
+      {/* Test payment dialog */}
       {showTestModal && (
-        <div className={styles.modalBackdrop}>
-          <div className={styles.modalContent}>
+        <div
+          className={styles.modalBackdrop}
+          onClick={(e) => e.target === e.currentTarget && !inFlight.current && setShowTestModal(false)}
+        >
+          <div className={styles.modalContent} role="dialog" aria-modal="true" aria-labelledby="co-test-title">
             <div className={styles.modalHeader}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Sparkles size={20} color="var(--accent-cyan)" />
-                <h3 style={{ margin: 0, fontSize: '1.2rem' }}>
-                  {locale === 'ru' ? 'Тестовый платежный шлюз' : 'Test Payment Gateway'}
-                </h3>
-              </div>
+              <h2 id="co-test-title" className={styles.modalTitle}>
+                <CreditCard size={20} aria-hidden="true" />
+                {ru ? 'Тестовая оплата' : 'Test payment'}
+              </h2>
               <button
+                type="button"
+                className={styles.modalClose}
                 onClick={() => setShowTestModal(false)}
-                style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+                disabled={isProcessing}
+                aria-label={ru ? 'Закрыть' : 'Close'}
               >
                 <X size={20} />
               </button>
             </div>
 
-            <div className={styles.testCardPreview}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.8rem', letterSpacing: '2px', opacity: 0.8 }}>VOLT CARD</span>
-                <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#fff' }}>TEST DEMO</span>
+            <div className={styles.testCardPreview} aria-hidden="true">
+              <div className={styles.testCardTop}>
+                <span>VOLT CARD</span>
+                <span>TEST</span>
               </div>
-              <div style={{ fontSize: '1.3rem', letterSpacing: '3px', fontFamily: 'monospace' }}>
-                8600 •••• •••• 4242
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', opacity: 0.9 }}>
-                <div>
-                  <span style={{ opacity: 0.7, fontSize: '0.7rem', display: 'block' }}>CARDHOLDER</span>
-                  <span>{fullName.toUpperCase() || 'VALUED CUSTOMER'}</span>
-                </div>
-                <div>
-                  <span style={{ opacity: 0.7, fontSize: '0.7rem', display: 'block' }}>EXPIRES</span>
-                  <span>12/28</span>
-                </div>
+              <div className={styles.testCardNumber}>8600 •••• •••• 4242</div>
+              <div className={styles.testCardBottom}>
+                <span>{fullName.toUpperCase() || 'CARDHOLDER'}</span>
+                <span>12/28</span>
               </div>
             </div>
 
-            <div className={styles.testBanner}>
-              <AlertTriangle size={18} style={{ flexShrink: 0 }} />
-              <div>
-                <strong>{locale === 'ru' ? 'Предупреждение:' : 'Notice:'}</strong>{' '}
-                {locale === 'ru'
-                  ? 'Тестовый режим — списание средств не производится. Нажмите кнопку ниже для эмуляции успешной оплаты.'
-                  : 'Test mode — no actual charge will be made. Click the button below to emulate payment.'}
-              </div>
-            </div>
+            <p className={styles.modalText}>
+              {ru
+                ? 'Это симуляция: деньги не списываются. Заказ будет создан и отмечен как оплаченный.'
+                : 'This is a simulation: no money is charged. The order will be created and marked as paid.'}
+            </p>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>
-                {locale === 'ru' ? 'Сумма списания:' : 'Amount to charge:'}
-              </span>
+            <div className={styles.modalAmount}>
+              <span>{ru ? 'Сумма' : 'Amount'}</span>
               <Price amount={finalOrderTotal} locale={locale} size="md" />
             </div>
 
             <Button
+              ref={confirmBtnRef}
+              type="button"
               variant="primary"
               size="lg"
               fullWidth
-              disabled={isProcessing}
+              loading={isProcessing}
               onClick={executeOrderCreation}
             >
               {isProcessing ? (
-                locale === 'ru' ? 'Авторизация платежа...' : 'Authorizing payment...'
+                ru ? 'Оформляем заказ…' : 'Placing order…'
               ) : (
                 <>
-                  <CheckCircle2 size={18} />
-                  <span>
-                    {locale === 'ru'
-                      ? 'Оплатить успешно (Тест)'
-                      : 'Simulate Successful Payment'}
-                  </span>
+                  <CheckCircle2 size={18} aria-hidden="true" />
+                  <span>{ru ? 'Оплатить (тест)' : 'Pay (test)'}</span>
                 </>
               )}
             </Button>

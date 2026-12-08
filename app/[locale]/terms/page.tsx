@@ -2,6 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import { Locale } from '@/lib/i18n';
 import styles from '../delivery/info.module.css';
+import { pageMetadata } from '@/lib/seo';
 import { FileText, ShoppingCart, RotateCcw, CreditCard, AlertTriangle } from 'lucide-react';
 
 interface TermsPageProps {
@@ -9,8 +10,16 @@ interface TermsPageProps {
 }
 
 export async function generateMetadata({ params }: TermsPageProps): Promise<Metadata> {
-  const { locale } = await params;
-  return { title: locale === 'en' ? 'Terms of Sale' : 'Условия продажи' };
+  const locale: Locale = (await params).locale === 'en' ? 'en' : 'ru';
+  return pageMetadata({
+    locale,
+    path: '/terms',
+    title: locale === 'en' ? 'Terms of Sale' : 'Условия продажи',
+    description:
+      locale === 'en'
+        ? 'VOLT STORE terms of sale: placing an order, prices, payment, returns and liability.'
+        : 'Условия продажи VOLT STORE: оформление заказа, цены, оплата, возврат и ответственность.',
+  });
 }
 
 // ВНИМАНИЕ: текст-шаблон. По PRD (§8, §12) юридические тексты и политика возврата

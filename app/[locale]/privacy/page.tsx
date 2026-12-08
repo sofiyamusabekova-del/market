@@ -1,10 +1,25 @@
 import React from 'react';
 import { Locale } from '@/lib/i18n';
 import styles from '../delivery/info.module.css';
+import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import { Lock, FileText, UserCheck } from 'lucide-react';
 
 interface PrivacyPageProps {
   params: Promise<{ locale: string }>;
+}
+
+export async function generateMetadata({ params }: PrivacyPageProps): Promise<Metadata> {
+  const locale: Locale = (await params).locale === 'en' ? 'en' : 'ru';
+  return pageMetadata({
+    locale,
+    path: '/privacy',
+    title: locale === 'en' ? 'Privacy policy' : 'Политика конфиденциальности',
+    description:
+      locale === 'en'
+        ? 'What personal data VOLT STORE collects when you place an order, why, and how it is protected.'
+        : 'Какие персональные данные VOLT STORE получает при оформлении заказа, зачем и как они защищены.',
+  });
 }
 
 export default async function PrivacyPage({ params }: PrivacyPageProps) {

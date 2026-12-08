@@ -20,7 +20,7 @@
   color: var(--text-on-dark);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-pop);
-  animation: toastIn 420ms var(--ease-out);
+  animation: toastIn var(--dur-enter) var(--ease-out);
 }
 
 .icon {
@@ -58,6 +58,15 @@
   border-radius: var(--radius-full);
   background: rgba(255, 255, 255, 0.12);
   transition: background var(--transition-fast);
+}
+
+.error .title {
+  white-space: normal;
+}
+
+.error .icon {
+  background: var(--danger);
+  color: #fff;
 }
 
 .action:hover {

@@ -66,10 +66,11 @@
   --badge-discount: var(--brand);
 
   /* Status */
-  --success: #1f9d55;
-  --success-soft: rgba(31, 157, 85, 0.1);
-  --warning: #b7791f;
-  --warning-soft: rgba(183, 121, 31, 0.1);
+  /* success/warning are used as small text: both meet 4.5:1 on white and on their -soft fill */
+  --success: #137a3c;
+  --success-soft: rgba(19, 122, 60, 0.1);
+  --warning: #95600f;
+  --warning-soft: rgba(149, 96, 15, 0.1);
   --danger: #d92d20;
   --danger-soft: rgba(217, 45, 32, 0.08);
   --star: #f5a623;
@@ -137,14 +138,18 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1); /* out-quint: UI enter */
   --ease-emphasis: cubic-bezier(0.16, 1, 0.3, 1); /* out-expo: reveals, hero */
   --ease-exit: cubic-bezier(0.32, 0, 0.67, 0);
-  --dur-press: 120ms;
-  --dur-hover: 160ms;
-  --dur-reveal: 800ms;
-  --dur-cinematic: 1200ms;
+  --dur-press: 120ms;   /* button/tile press */
+  --dur-hover: 160ms;   /* colour, border, icon nudge */
+  --dur-fade: 200ms;    /* overlays, backdrops */
+  --dur-enter: 320ms;   /* menus, drawers, dialogs, toasts */
+  --dur-slide: 600ms;   /* slider cross-fade */
+  --dur-reveal: 800ms;  /* scroll reveal, hero text */
+  --dur-image: 900ms;   /* slow image scale on hover */
+  --dur-cinematic: 1200ms; /* hero photo settle, active slide photo */
   --m-distance: 24px;
   --m-stagger: 70ms;
   --transition-fast: var(--dur-hover) var(--ease-out);
-  --transition-normal: 320ms var(--ease-out);
+  --transition-normal: var(--dur-enter) var(--ease-out);
   --transition-slow: var(--dur-reveal) var(--ease-emphasis);
 }
 
@@ -236,6 +241,28 @@ textarea {
 /* Focus on dark sections stays visible */
 .on-dark :focus-visible {
   outline-color: var(--text-on-dark);
+}
+
+/* Keyboard users: first Tab shows a link that jumps past the header */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 1000;
+  padding: 0.75rem 1.25rem;
+  min-height: 44px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--text-primary, #171717);
+  color: var(--bg-primary, #fff);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform var(--dur-fade) var(--ease-out);
+}
+
+.skip-link:focus-visible,
+.skip-link:focus {
+  transform: none;
 }
 
 [id] {
@@ -458,18 +485,9 @@ h4 {
   border-color: var(--text-primary);
 }
 
-/* Scroll reveal: elements start hidden only once JS marks the page ready */
-.js-reveal [data-reveal] {
-  opacity: 0;
-  transform: translateY(var(--m-distance));
-  transition: opacity var(--dur-reveal) var(--ease-emphasis), transform var(--dur-reveal) var(--ease-emphasis);
-  transition-delay: var(--reveal-delay, calc(var(--i, 0) * var(--m-stagger)));
-}
-
-.js-reveal [data-reveal].is-visible {
-  opacity: 1;
-  transform: none;
-}
+/* Scroll reveal: add `data-reveal` (and optional `--i` for stagger) to any element.
+   Driven by components/ui/RevealObserver.tsx with the motion tokens above;
+   without JS or with reduced motion the element is simply visible. */
 
 /* Skeleton */
 .skeleton {
@@ -496,11 +514,9 @@ h4 {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-  .js-reveal [data-reveal] {
-    opacity: 1;
-    transform: none;
+    transition-delay: 0s !important;
   }
 }
