@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: HomePageProps): Promise<Metad
 }
 
 // The hero features one real catalogue item; falls back to the first bestseller.
-const HERO_SLUG = 'sony-wh-1000xm5-wireless-black';
+const HERO_SLUG = 'apple-airpods-pro-2-usb-c';
 
 const CATEGORY_COPY: Record<string, { ru: string; en: string }> = {
   smartphones: { ru: 'Флагманы и новинки сезона', en: 'Flagships and new arrivals' },
