@@ -411,14 +411,14 @@ export const mockProducts: Product[] = [
   },
   {
     id: 'prod-12',
-    slug: 'apple-airpods-pro-2-usb-c',
+    slug: 'apple-airpods-max-space-gray',
     title: {
-      ru: 'Apple AirPods Pro 2 (USB-C / MagSafe Case)',
-      en: 'Apple AirPods Pro 2 (USB-C / MagSafe Case)',
+      ru: 'Apple AirPods Max, серый космос',
+      en: 'Apple AirPods Max, Space Gray',
     },
     subtitle: {
-      ru: 'Адаптивное аудио, шумоподавление до 2x сильнее, защита IP54',
-      en: 'Adaptive Audio, 2x stronger ANC, IP54 dust and water resistance',
+      ru: 'Полноразмерные, активное шумоподавление, пространственное аудио',
+      en: 'Over-ear, Active Noise Cancellation, Spatial Audio',
     },
     price: 3190000,
     oldPrice: 3490000,
@@ -427,19 +427,20 @@ export const mockProducts: Product[] = [
     reviewCount: 88,
     categorySlug: 'audio',
     images: [
-      'https://images.unsplash.com/photo-1600294037681-c80b4cb5b434?auto=format&fit=crop&w=800&q=80',
+      '/products/apple-airpods-max-space-gray.webp',
     ],
     inStock: true,
     stockCount: 25,
     isBestseller: true,
     attributes: [
       { name: { ru: 'Бренд', en: 'Brand' }, value: { ru: 'Apple', en: 'Apple' } },
-      { name: { ru: 'Тип', en: 'Type' }, value: { ru: 'Внутриканальные TWS', en: 'In-ear TWS' } },
-      { name: { ru: 'Шумоподавление', en: 'ANC' }, value: { ru: 'Адаптивное активное', en: 'Adaptive active' } },
+      { name: { ru: 'Тип', en: 'Type' }, value: { ru: 'Беспроводные полноразмерные', en: 'Wireless over-ear' } },
+      { name: { ru: 'Шумоподавление', en: 'ANC' }, value: { ru: 'Активное', en: 'Active' } },
+      { name: { ru: 'Цвет', en: 'Color' }, value: { ru: 'Серый космос', en: 'Space Gray' } },
     ],
     description: {
-      ru: 'Флагманские наушники Apple с поддержкой USB-C, адаптивным аудио и прозрачным режимом.',
-      en: 'Apple flagship in-ear earphones with USB-C connector and Adaptive Audio.',
+      ru: 'Полноразмерные беспроводные наушники Apple с активным шумоподавлением, режимом прозрачности и пространственным аудио. Сетчатое оголовье и мягкие амбушюры с эффектом памяти.',
+      en: 'Apple wireless over-ear headphones with Active Noise Cancellation, Transparency mode and Spatial Audio. Knit-mesh canopy and memory-foam ear cushions.',
     },
   },
 ];
